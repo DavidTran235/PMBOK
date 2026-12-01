@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Iris Maintenance Service Process — Interactive Diagram Viewer</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #181a1f;
+      --surface: #22262e;
+      --surface-hover: #2c313c;
+      --border: #343a46;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #e74c3c;
+      --accent-soft: rgba(231, 76, 60, 0.15);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      z-index: 10;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .badge {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      letter-spacing: 0.5px;
+    }
+
+    h1 {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: var(--surface-hover);
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-btn {
+      background: var(--surface-hover);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s;
+    }
+
+    .ctrl-btn:hover {
+      background: #3a4150;
+    }
+
+    .zoom-label {
+      font-size: 12px;
+      color: var(--muted);
+      min-width: 48px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #viewport {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      cursor: grab;
+      background:
+        radial-gradient(circle, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    #viewport.grabbing {
+      cursor: grabbing;
+    }
+
+    #canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      padding: 40px;
+      will-change: transform;
+    }
+
+    .diagram-panel {
+      display: none;
+    }
+
+    .diagram-panel.active {
+      display: block;
+    }
+
+    .diagram-panel svg {
+      max-width: none !important;
+      height: auto !important;
+      overflow: visible;
+    }
+
+    footer {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 8px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .hint {
+      color: var(--muted);
+    }
+
+    .hint kbd {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 11px;
+      color: var(--text);
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="title-group">
+      <span class="badge">KYANON DIGITAL</span>
+      <h1>Iris Maintenance Service Process</h1>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-target="slide1">1. Initial Level Support</button>
+      <button class="tab-btn" data-target="slide2">2. Escalation Process</button>
+    </div>
+
+    <div class="controls">
+      <button class="ctrl-btn" id="zoom-out" title="Thu nhỏ (-)">➖</button>
+      <span class="zoom-label" id="zoom-label">100%</span>
+      <button class="ctrl-btn" id="zoom-in" title="Phóng to (+)">➕</button>
+      <button class="ctrl-btn" id="fit-view" title="Vừa khung hình">⊡ Fit</button>
+      <button class="ctrl-btn" id="reset-view" title="100%">1:1</button>
+    </div>
+  </header>
+
+  <main id="viewport">
+    <div id="canvas">
+      <div id="slide1" class="diagram-panel active">
+        <pre class="mermaid">
+flowchart LR
+    CU(["👤 Client's User\nRaise Problem"])
+    CPO1["🔴 Client's Product Owner\n• Clarify the problem\n• Raise ticket to KD Digital Team"]
+    TBS1["⬛ Tech / Business Supporter\n• Receive ticket\n• Clarify the problem"]
+    ST["⬛ Support Team\n• Investigate root cause\n• Propose resolution\n• Assign tasks to Vendor\n• Rectify"]
+    VD["🟫 Vendor\n• Handling tasks given by KD\n• Rectify & report back"]
+
+    UAT_QC["📦 UAT Package Release\n• QC Testing"]
+    TBS2["⬛ Tech / Business Supporter\n• Inform customer to deploy\n  & verify UAT Package\n• Inform In-house Support Team\n  verification result"]
+    CPO2["🔴 Client's Product Owner\n• Verify package on UAT environment\n• Feedback UAT package"]
+    SAT{"✅ Customer\nSatisfaction?"}
+
+    IHS["⬛ In-house Support Team\n• Prepare PROD Package"]
+    PROD_QC["📦 PROD Package Release\n• QC Testing"]
+    TBS3["⬛ Tech / Business Supporter\n• Inform customer to deploy\n  & verify PROD Package\n• Inform In-house Support Team\n  verification result"]
+    CPO3["🔴 Client's Product Owner\n• Verify package on PROD environment"]
+    CU2(["👤 Client's User\n✅ Problem Solved"])
+
+    CU -->|"Raise Problem"| CPO1
+    CPO1 -->|"Raise Ticket / Clarify"| TBS1
+    TBS1 -->|"Assign Tasks"| ST
+    ST -->|"Assign\nnếu thuộc scope Vendor"| VD
+    VD -->|"Report back"| ST
+
+    ST -->|"Giai đoạn 2: UAT"| UAT_QC
+    UAT_QC -->|"Pass QA Check"| TBS2
+    TBS2 -->|"Feedback / Inform"| CPO2
+    CPO2 --> SAT
+    SAT -->|"❌ Fail"| ST
+    SAT -->|"✅ Pass"| IHS
+
+    IHS -->|"Giai đoạn 3: PROD"| PROD_QC
+    PROD_QC -->|"Pass QA Check"| TBS3
+    TBS3 -->|"Verification / Inform"| CPO3
+    CPO3 -->|"Problem Solved"| CU2
+
+    classDef clientUser fill:#e74c3c,color:#fff,stroke:#c0392b
+    classDef clientPO fill:#fff,color:#c0392b,stroke:#e74c3c,stroke-width:2px
+    classDef kyanonTeam fill:#444b57,color:#fff,stroke:#8b949e
+    classDef vendor fill:#7b2d2d,color:#fff,stroke:#c0392b
+    classDef qcBox fill:#ecf0f1,color:#2c3e50,stroke:#95a5a6,stroke-dasharray:5 5
+    classDef decision fill:#f39c12,color:#fff,stroke:#e67e22
+
+    class CU,CU2 clientUser
+    class CPO1,CPO2,CPO3 clientPO
+    class TBS1,TBS2,TBS3,ST,IHS kyanonTeam
+    class VD vendor
+    class UAT_QC,PROD_QC qcBox
+    class SAT decision
+        </pre>
+      </div>
+
+      <div id="slide2" class="diagram-panel">
+        <pre class="mermaid">
+flowchart LR
+    C1(["👤 Customer\n• Raise ticket to KD CS Team"])
+    CS["⬛ Customer Service\n• Receive ticket\n• Clarify the problem"]
+    SAT1{"Customer\nSatisfaction?"}
+
+    C2(["👤 Customer\n• Escalate the problem"])
+    SL["⬛ Service Leader\nTechnical Leader\n• Receive escalation email\n• Guide detailed plan\n  to resolve the ticket"]
+    SAT2{"Customer\nSatisfaction?"}
+
+    C3(["👤 Customer\n• Escalate the problem"])
+    SD["⬛ Service Director\nAccount Manager\n• Receive escalation email\n• Board discussion\n  to resolve the ticket"]
+    SAT3{"Customer\nSatisfaction?"}
+
+    CLOSE["📋 Close The Ticket\n• Ticket is resolved & meets\n  customer's expectations\n• Ticket is closed on\n  Maintenance System"]
+
+    C1 -->|"Raise Ticket"| CS
+    CS -->|"Resolve Ticket"| SAT1
+    SAT1 -->|"✅ Yes"| CLOSE
+    SAT1 -->|"❌ No\nTicket isn't resolved"| C2
+
+    C2 -->|"Send escalation email"| SL
+    SL -->|"Resolve Ticket"| SAT2
+    SAT2 -->|"✅ Yes"| CLOSE
+    SAT2 -->|"❌ No\nTicket isn't resolved"| C3
+
+    C3 -->|"Send escalation email"| SD
+    SD -->|"Resolve Ticket"| SAT3
+    SAT3 -->|"✅ Yes"| CLOSE
+
+    classDef customer fill:#fff,color:#c0392b,stroke:#e74c3c,stroke-width:2px
+    classDef kdTeam fill:#444b57,color:#fff,stroke:#8b949e
+    classDef decision fill:#f39c12,color:#fff,stroke:#e67e22
+    classDef closeBox fill:#27ae60,color:#fff,stroke:#1e8449
+
+    class C1,C2,C3 customer
+    class CS,SL,SD kdTeam
+    class SAT1,SAT2,SAT3 decision
+    class CLOSE closeBox
+        </pre>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="legend">
+      <span class="legend-item"><span class="swatch" style="background:#e74c3c"></span> Client's User</span>
+      <span class="legend-item"><span class="swatch" style="background:#fff;border:2px solid #e74c3c"></span> Client /
+        PO</span>
+      <span class="legend-item"><span class="swatch" style="background:#444b57;border:1px solid #8b949e"></span> KD
+        Team</span>
+      <span class="legend-item"><span class="swatch" style="background:#7b2d2d"></span> Vendor</span>
+      <span class="legend-item"><span class="swatch" style="background:#f39c12"></span> Decision</span>
+      <span class="legend-item"><span class="swatch" style="background:#27ae60"></span> Close Ticket</span>
+    </div>
+    <div class="hint">
+      <kbd>Cuộn chuột</kbd> Zoom &nbsp;|&nbsp; <kbd>Kéo chuột</kbd> Di chuyển &nbsp;|&nbsp; <kbd>Double-click</kbd>
+      Phóng to
+    </div>
+  </footer>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      flowchart: {
+        useMaxWidth: false,
+        htmlLabels: true,
+        curve: 'basis'
+      }
+    });
+
+    const viewport = document.getElementById('viewport');
+    const canvas = document.getElementById('canvas');
+    const zoomLabel = document.getElementById('zoom-label');
+
+    let scale = 1;
+    let tx = 40;
+    let ty = 40;
+    let isDragging = false;
+    let startX = 0;
+    let startY = 0;
+
+    function applyTransform() {
+      canvas.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+      zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+    }
+
+    function fitToView() {
+      const activePanel = document.querySelector('.diagram-panel.active svg');
+      if (!activePanel) return;
+      const vw = viewport.clientWidth - 80;
+      const vh = viewport.clientHeight - 80;
+      const bbox = activePanel.getBBox();
+      const sw = bbox.width + 80;
+      const sh = bbox.height + 80;
+      scale = Math.min(vw / sw, vh / sh, 1.2);
+      scale = Math.max(scale, 0.25);
+      tx = (viewport.clientWidth - sw * scale) / 2;
+      ty = (viewport.clientHeight - sh * scale) / 2;
+      applyTransform();
+    }
+
+    function zoomAt(factor, cx, cy) {
+      const newScale = Math.min(Math.max(scale * factor, 0.2), 4);
+      const ratio = newScale / scale;
+      tx = cx - (cx - tx) * ratio;
+      ty = cy - (cy - ty) * ratio;
+      scale = newScale;
+      applyTransform();
+    }
+
+    viewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const rect = viewport.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+      zoomAt(factor, cx, cy);
+    }, { passive: false });
+
+    viewport.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      viewport.classList.add('grabbing');
+      startX = e.clientX - tx;
+      startY = e.clientY - ty;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      tx = e.clientX - startX;
+      ty = e.clientY - startY;
+      applyTransform();
+    });
+
+    window.addEventListener('mouseup', () => {
+      isDragging = false;
+      viewport.classList.remove('grabbing');
+    });
+
+    viewport.addEventListener('dblclick', (e) => {
+      const rect = viewport.getBoundingClientRect();
+      zoomAt(1.4, e.clientX - rect.left, e.clientY - rect.top);
+    });
+
+    document.getElementById('zoom-in').addEventListener('click', () => {
+      zoomAt(1.25, viewport.clientWidth / 2, viewport.clientHeight / 2);
+    });
+    document.getElementById('zoom-out').addEventListener('click', () => {
+      zoomAt(1 / 1.25, viewport.clientWidth / 2, viewport.clientHeight / 2);
+    });
+    document.getElementById('fit-view').addEventListener('click', fitToView);
+    document.getElementById('reset-view').addEventListener('click', () => {
+      scale = 1;
+      tx = 40;
+      ty = 40;
+      applyTransform();
+    });
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.diagram-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.target).classList.add('active');
+        setTimeout(fitToView, 50);
+      });
+    });
+
+    (async () => {
+      // Temporarily show all panels so Mermaid computes accurate SVG bounding boxes
+      const panels = document.querySelectorAll('.diagram-panel');
+      panels.forEach(p => p.style.display = 'block');
+      await mermaid.run();
+      panels.forEach(p => p.style.display = '');
+      fitToView();
+    })();
+  </script>
+</body>
+
+</html>
