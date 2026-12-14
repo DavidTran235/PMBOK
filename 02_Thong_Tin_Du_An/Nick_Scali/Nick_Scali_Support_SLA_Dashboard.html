@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nick Scali × KD — Production Support SLA & Operations Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-elevated: #1e293b;
+      --bg-card: #162033;
+      --bg-hover: #24324a;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.16);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.16);
+      --purple: #a78bfa;
+      --purple-soft: rgba(167, 139, 250, 0.15);
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-badge {
+      background: linear-gradient(135deg, #0284c7, #6366f1);
+      color: #fff;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+    }
+    .brand h1 { font-size: 16px; font-weight: 700; }
+    .brand .sub { font-size: 12px; color: var(--muted); }
+
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--bg-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background: var(--bg-hover); border-color: #475569; text-decoration: none; }
+    .btn-primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+    .btn-primary:hover { background: #0369a1; }
+    .btn-success { background: #059669; border-color: #10b981; color: #fff; }
+    .btn-success:hover { background: #047857; }
+    .btn-sm { padding: 4px 9px; font-size: 11px; }
+
+    .sync-pill {
+      font-size: 11px; font-weight: 600; padding: 4px 10px;
+      border-radius: 999px; border: 1px solid var(--border);
+      background: var(--bg-card); color: var(--muted);
+    }
+    .sync-pill.live { color: var(--green); border-color: rgba(16, 185, 129, 0.45); background: var(--green-soft); }
+    .sync-pill.local { color: var(--amber); border-color: rgba(245, 158, 11, 0.45); background: var(--amber-soft); }
+
+    /* Main Container */
+    .container { max-width: 1480px; margin: 0 auto; padding: 20px 24px 48px; }
+
+    /* Cadence Bar */
+    .cadence-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px 16px; margin-bottom: 18px;
+    }
+    .cadence-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .cadence-tab {
+      background: var(--bg-elevated); color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 8px;
+      cursor: pointer; font-size: 12px; font-weight: 600;
+      display: flex; align-items: center; gap: 8px; transition: all 0.15s;
+    }
+    .cadence-tab:hover { color: var(--text); background: var(--bg-hover); }
+    .cadence-tab.active {
+      background: var(--accent-soft); color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+    .cadence-tag {
+      font-size: 10px; padding: 2px 6px; border-radius: 4px;
+      background: rgba(255,255,255,0.07); font-weight: 700;
+    }
+    .cadence-meta { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+    .countdown-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--accent); background: var(--accent-soft);
+      padding: 4px 9px; border-radius: 6px; font-weight: 700; font-size: 12px;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+      gap: 14px; margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 16px;
+    }
+    .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+    .kpi-value { font-size: 26px; font-weight: 800; margin: 4px 0; }
+    .kpi-sub { font-size: 11px; color: var(--muted); }
+    .kpi-rag {
+      display: inline-block; font-size: 10px; font-weight: 700;
+      padding: 2px 7px; border-radius: 999px; margin-left: 6px;
+    }
+    .rag-green { background: var(--green-soft); color: var(--green); }
+    .rag-amber { background: var(--amber-soft); color: var(--amber); }
+    .rag-red { background: var(--red-soft); color: var(--red); }
+
+    /* Cadence Brief Banner */
+    .cadence-brief {
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.08), rgba(99, 102, 241, 0.06));
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 14px; flex-wrap: wrap;
+    }
+    .cadence-brief h2 { font-size: 14px; font-weight: 700; margin-bottom: 3px; }
+    .cadence-brief p { font-size: 12px; color: var(--muted); }
+
+    /* Charts Grid */
+    .charts-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px; margin-bottom: 20px;
+    }
+    @media (max-width: 1024px) { .charts-grid { grid-template-columns: 1fr; } }
+    .chart-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px;
+    }
+    .chart-header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      margin-bottom: 12px; gap: 10px;
+    }
+    .chart-title { font-size: 13px; font-weight: 700; }
+    .chart-subtitle { font-size: 11px; color: var(--muted); }
+    .chart-wrap { position: relative; height: 250px; }
+
+    /* Section Card */
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 18px; margin-bottom: 20px;
+    }
+    .card-header {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 12px; flex-wrap: wrap; margin-bottom: 14px;
+    }
+    .card-title { font-size: 14px; font-weight: 700; }
+
+    /* Status Filter Buttons */
+    .status-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .status-btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 7px 13px; border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated); color: var(--muted);
+      font-size: 12px; font-weight: 700; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .status-btn:hover { color: var(--text); background: var(--bg-hover); }
+    .status-btn .count {
+      font-size: 11px; padding: 1px 7px; border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+    }
+    .status-btn.active[data-status="All"] { background: var(--accent-soft); color: var(--accent); border-color: rgba(56,189,248,0.5); }
+    .status-btn.active[data-status="Unresolved"] { background: var(--red-soft); color: var(--red); border-color: rgba(239,68,68,0.5); }
+    .status-btn.active[data-status="In Progress"] { background: var(--amber-soft); color: var(--amber); border-color: rgba(245,158,11,0.5); }
+    .status-btn.active[data-status="Resolved"] { background: var(--green-soft); color: var(--green); border-color: rgba(16,185,129,0.5); }
+
+    /* Secondary Filters */
+    .filter-row {
+      display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+      margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+    select, input[type="text"], input[type="number"], input[type="date"], textarea {
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px;
+      padding: 6px 10px; font-size: 12px;
+    }
+    select:focus, input:focus, textarea:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td {
+      padding: 9px 10px; text-align: left;
+      border-bottom: 1px solid var(--border); vertical-align: middle;
+    }
+    th {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;
+      color: var(--muted); background: rgba(15, 23, 42, 0.55); font-weight: 700;
+      white-space: nowrap;
+    }
+    tbody tr:hover { background: rgba(36, 50, 74, 0.45); }
+
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 5px;
+      font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    .sev-P1 { background: var(--red-soft); color: var(--red); border: 1px solid rgba(239,68,68,0.35); }
+    .sev-P2 { background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(245,158,11,0.35); }
+    .sev-P3 { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(56,189,248,0.35); }
+    .sev-P4 { background: var(--purple-soft); color: var(--purple); border: 1px solid rgba(167,139,250,0.35); }
+
+    .issue-link {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700; font-size: 12px;
+      padding: 2px 7px; border-radius: 5px;
+      background: var(--accent-soft); color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .issue-link:hover { background: rgba(56, 189, 248, 0.25); text-decoration: none; }
+
+    .inline-status {
+      font-weight: 700; font-size: 11px; padding: 4px 7px; border-radius: 6px; cursor: pointer;
+    }
+    .inline-status.Unresolved { background: var(--red-soft); color: var(--red); border-color: rgba(239,68,68,0.45); }
+    .inline-status.InProgress { background: var(--amber-soft); color: var(--amber); border-color: rgba(245,158,11,0.45); }
+    .inline-status.Resolved { background: var(--green-soft); color: var(--green); border-color: rgba(16,185,129,0.45); }
+
+    /* Two-column bottom grids */
+    .split-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
+    @media (max-width: 1100px) { .split-grid { grid-template-columns: 1fr; } }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78);
+      display: none; align-items: center; justify-content: center;
+      z-index: 100; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--bg-elevated); border: 1px solid var(--border);
+      border-radius: 12px; width: 100%; max-width: 640px; max-height: 90vh;
+      overflow-y: auto; padding: 20px;
+    }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+    .form-field { display: flex; flex-direction: column; gap: 4px; }
+    .form-field.full { grid-column: 1 / -1; }
+    .form-field label { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .modal-footer {
+      display: flex; justify-content: flex-end; gap: 8px;
+      margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border);
+    }
+
+    .report-preview {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px; white-space: pre-wrap; color: #cbd5e1; max-height: 260px; overflow-y: auto;
+    }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 120;
+      background: #0f172a; border: 1px solid var(--accent); color: var(--text);
+      padding: 10px 16px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45); display: none;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">Annex 7 Ops</span>
+      <div>
+        <h1>Nick Scali × Kyanon Digital — Production Support SLA & Incident Dashboard</h1>
+        <div class="sub">Standardized ITIL v4 / PMBOK Operations Hub • Sydney AEDT ↔ Vietnam GMT+7 • Go-Live: 21 Dec 2026</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="syncPill" class="sync-pill local">Baseline + Local Edits</span>
+      <button class="btn btn-primary" onclick="openImportModal()">📥 Import / Paste Sheet</button>
+      <button class="btn" onclick="syncFromGoogleSheet()">↻ Sync Live (If Public)</button>
+      <a id="openSheetLink" class="btn" target="_blank" rel="noopener">↗ Open Google Sheet</a>
+      <a id="openAnnexLink" class="btn" target="_blank" rel="noopener">📄 Annex 7 Doc</a>
+      <button class="btn" onclick="openSettingsModal()">⚙ Settings</button>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- 4 Report Cadence Switcher -->
+    <section class="cadence-bar">
+      <div class="cadence-tabs" id="cadenceTabs">
+        <button class="cadence-tab active" data-cadence="30m" onclick="setCadence('30m')">
+          Every 30 Min <span class="cadence-tag">P1 Critical</span>
+        </button>
+        <button class="cadence-tab" data-cadence="2h" onclick="setCadence('2h')">
+          Every 2 Hours <span class="cadence-tag">P2 High</span>
+        </button>
+        <button class="cadence-tab" data-cadence="Daily" onclick="setCadence('Daily')">
+          Daily Digest <span class="cadence-tag">P3 / Daily Ops</span>
+        </button>
+        <button class="cadence-tab" data-cadence="Weekly" onclick="setCadence('Weekly')">
+          Weekly Executive <span class="cadence-tag">P4 / Scorecard</span>
+        </button>
+        <button class="cadence-tab" data-cadence="All" onclick="setCadence('All')">
+          All Cadences <span class="cadence-tag">Full Log</span>
+        </button>
+      </div>
+      <div class="cadence-meta">
+        <span>Sydney (AEDT): <strong id="sydneyClock">--:--</strong></span>
+        <span>•</span>
+        <span>Next Cadence Pulse: <span id="cadenceCountdown" class="countdown-chip">30:00</span></span>
+      </div>
+    </section>
+
+    <!-- Cadence Context Banner -->
+    <section class="cadence-brief" id="cadenceBrief">
+      <div>
+        <h2 id="briefTitle">Every 30 Minutes — P1 Critical Incident Update View</h2>
+        <p id="briefDesc">24/7 SLA applies: 5-min Automated Alert Ack, 15-min Response, 2-hr Restore, mandatory Slack updates every 30 minutes (never paused during 3rd-party/iCube waits).</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-success" onclick="openReportGenerator()">📋 Generate & Copy Cadence Report</button>
+        <button class="btn btn-primary" onclick="openIssueModal()">+ Log New Issue</button>
+      </div>
+    </section>
+
+    <!-- KPI Summary Cards -->
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <!-- 4 Charts Grid -->
+    <section class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Daily Issue Detection Volume by Severity</div>
+            <div class="chart-subtitle">Issues detected per day across Better Stack, CloudWatch, Slack & Jira (P1–P4)</div>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="dailyChart"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">SLA Attainment vs. Annex 7 Targets (%)</div>
+            <div class="chart-subtitle">Actual SLA compliance compared against Schedule 1 Green thresholds</div>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="slaChart"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Coverage Window Distribution (Sydney AEDT ↔ GMT+7)</div>
+            <div class="chart-subtitle">Issue load across the 5 contractual support windows (W1–W5)</div>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="windowChart"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Issue Resolution Status & Systems in Scope</div>
+            <div class="chart-subtitle">Live status breakdown (Unresolved / In Progress / Resolved)</div>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="statusChart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- Issue & Task Management Table (with Status Filter Buttons + Inline Status Editor) -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Incident & Issue Log (Editable Status Hub + Hyperlinked Tickets)</div>
+          <div style="font-size:11px; color:var(--muted);">
+            Click any <strong>Issue Key</strong> to open Jira. Change <strong>Status</strong> inline to update charts, Scorecard &amp; local storage, or export back to Google Sheets.
+          </div>
+        </div>
+        <div class="status-filters" id="statusFilterButtons">
+          <button class="status-btn active" data-status="All" onclick="setStatusFilter('All')">All <span class="count" id="cntAll">0</span></button>
+          <button class="status-btn" data-status="Unresolved" onclick="setStatusFilter('Unresolved')">Unresolved <span class="count" id="cntUnresolved">0</span></button>
+          <button class="status-btn" data-status="In Progress" onclick="setStatusFilter('In Progress')">In Progress <span class="count" id="cntInProgress">0</span></button>
+          <button class="status-btn" data-status="Resolved" onclick="setStatusFilter('Resolved')">Resolved <span class="count" id="cntResolved">0</span></button>
+        </div>
+      </div>
+
+      <div class="filter-row">
+        <select id="sevFilter" onchange="renderAll()">
+          <option value="All">All Severities (P1–P4)</option>
+          <option value="P1">P1 Critical</option>
+          <option value="P2">P2 High</option>
+          <option value="P3">P3 Medium</option>
+          <option value="P4">P4 Low</option>
+        </select>
+        <select id="winFilter" onchange="renderAll()">
+          <option value="All">All Coverage Windows (W1–W5)</option>
+          <option value="W1 (07:30-12:30 AEDT)">W1 (07:30-12:30 AEDT)</option>
+          <option value="W2 (12:30-18:00 AEDT)">W2 (12:30-18:00 AEDT)</option>
+          <option value="W3 (18:00-22:00 AEDT)">W3 (18:00-22:00 AEDT)</option>
+          <option value="W4 (22:00-04:00 AEDT)">W4 (22:00-04:00 AEDT)</option>
+          <option value="W5 (04:00-07:30 AEDT)">W5 (04:00-07:30 AEDT)</option>
+        </select>
+        <input type="text" id="searchInput" placeholder="Search Issue Key, System, Assignee, Summary..." oninput="renderAll()" style="min-width:250px; flex:1;" />
+        <button class="btn btn-sm" onclick="exportIssuesCsv()">⬇ Export CSV</button>
+        <button class="btn btn-sm" onclick="copyForGoogleSheet()">📋 Copy TSV for Google Sheet</button>
+        <button class="btn btn-sm" onclick="resetToBaseline()">↺ Reset Local Edits</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Issue / Task</th>
+              <th>System &amp; Market</th>
+              <th>Severity</th>
+              <th>Tier</th>
+              <th>Window (AEDT)</th>
+              <th>Cadence</th>
+              <th>Status (Editable)</th>
+              <th>Ack / Resp / Rest</th>
+              <th>SLA &amp; PIR</th>
+              <th>Summary &amp; Latest Update</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="issueTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Bottom Split: Schedule 1 Scorecard + Coverage & Client Expectations -->
+    <section class="split-grid">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Schedule 1: Monthly Scorecard Monitor (Measures 1–10)</div>
+            <div style="font-size:11px; color:var(--muted);">Overall rating = worst Service Measure (1–7). Hygiene (8–10) can trigger Amber only.</div>
+          </div>
+          <span id="overallScorecardBadge" class="badge rag-green">Overall: Green</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Scorecard Measure</th>
+                <th>Green Target</th>
+                <th>Actual</th>
+                <th>RAG</th>
+              </tr>
+            </thead>
+            <tbody id="scorecardBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Client Coverage Windows &amp; Escalation Matrix</div>
+            <div style="font-size:11px; color:var(--muted);">Annex 7 Sections 2 &amp; 4 (linked to Google Sheet tab <code>Shift_Coverage_And_Response</code>)</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Window</th>
+                <th>AEDT / GMT+7</th>
+                <th>Weekdays</th>
+                <th>Weekends / Holidays</th>
+                <th>Applicable SLAs</th>
+              </tr>
+            </thead>
+            <tbody id="coverageBody"></tbody>
+          </table>
+        </div>
+        <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border); font-size:11px; color:var(--muted);">
+          <strong>Client Escalation (L4):</strong> Josh Wong (Technical &amp; Access Owner) • Elliot Scali (Business Impact &amp; Customer Comms) • Eitan Schleissner (Major &amp; Security Incidents)<br/>
+          <strong>Slack Channels:</strong> <code>#nickscali-infra-alerts</code>, <code>#kyanon-nickscali</code>, <code>#jira-notifications</code> • <strong>Jira Projects:</strong> <code>WWS</code>, <code>OP</code>, <code>WDP</code>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Add / Edit Issue Modal -->
+  <div class="modal-backdrop" id="issueModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="issueModalTitle">Edit Incident / Issue</h3>
+        <button class="btn btn-sm" onclick="closeModal('issueModal')">✕</button>
+      </div>
+      <form id="issueForm" onsubmit="saveIssueForm(event)">
+        <input type="hidden" id="editIndex" value="-1" />
+        <div class="form-grid">
+          <div class="form-field">
+            <label>Detected Date (YYYY-MM-DD)</label>
+            <input type="date" id="fDate" required />
+          </div>
+          <div class="form-field">
+            <label>Issue Key (e.g. WWS-112, OP-215)</label>
+            <input type="text" id="fKey" required placeholder="WWS-112" />
+          </div>
+          <div class="form-field">
+            <label>Source Channel</label>
+            <select id="fSource">
+              <option>Better Stack</option>
+              <option>AWS CloudWatch</option>
+              <option>Slack</option>
+              <option>Jira WWS</option>
+              <option>Jira OP</option>
+              <option>Jira WDP</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>System / Market</label>
+            <select id="fSystem">
+              <option>Website AU/NZ</option>
+              <option>Website Plush</option>
+              <option>Website UK</option>
+              <option>WebHub</option>
+              <option>Integrations - Adyen</option>
+              <option>Integrations - ERP</option>
+              <option>Integrations - Nosto</option>
+              <option>Integrations - Contentful</option>
+              <option>Pipeline/Hosting</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Severity</label>
+            <select id="fSeverity" onchange="autoCadenceFromSeverity()">
+              <option value="P1">P1</option>
+              <option value="P2">P2</option>
+              <option value="P3">P3</option>
+              <option value="P4">P4</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Support Tier</label>
+            <select id="fTier">
+              <option value="L1">L1</option>
+              <option value="L2">L2</option>
+              <option value="L3">L3</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Status</label>
+            <select id="fStatus">
+              <option value="Unresolved">Unresolved</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Resolved">Resolved</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Coverage Window (AEDT)</label>
+            <select id="fWindow">
+              <option>W1 (07:30-12:30 AEDT)</option>
+              <option>W2 (12:30-18:00 AEDT)</option>
+              <option>W3 (18:00-22:00 AEDT)</option>
+              <option>W4 (22:00-04:00 AEDT)</option>
+              <option>W5 (04:00-07:30 AEDT)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Report Cadence</label>
+            <select id="fCadence">
+              <option value="30m (P1)">30m (P1)</option>
+              <option value="2h (P2)">2h (P2)</option>
+              <option value="Daily (P3)">Daily (P3)</option>
+              <option value="Weekly (P4)">Weekly (P4)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Assignee</label>
+            <input type="text" id="fAssignee" placeholder="Senior DevOps Lead" />
+          </div>
+          <div class="form-field">
+            <label>Ack Time (min)</label>
+            <input type="number" id="fAckMin" min="0" />
+          </div>
+          <div class="form-field">
+            <label>Response Time (min)</label>
+            <input type="number" id="fRespMin" min="0" />
+          </div>
+          <div class="form-field">
+            <label>Restore Time (min, blank if active)</label>
+            <input type="number" id="fRestMin" min="0" />
+          </div>
+          <div class="form-field">
+            <label>3rd-Party Pause (min)</label>
+            <input type="number" id="fPauseMin" min="0" value="0" />
+          </div>
+          <div class="form-field">
+            <label>Ack SLA Met?</label>
+            <select id="fAckMet"><option>Yes</option><option>No</option><option>N/A</option></select>
+          </div>
+          <div class="form-field">
+            <label>Response SLA Met?</label>
+            <select id="fRespMet"><option>Yes</option><option>No</option></select>
+          </div>
+          <div class="form-field">
+            <label>Restore SLA Met?</label>
+            <select id="fRestMet"><option>Yes</option><option>No</option><option>N/A</option></select>
+          </div>
+          <div class="form-field">
+            <label>Update Cadence Met?</label>
+            <select id="fUpdMet"><option>Yes</option><option>No</option></select>
+          </div>
+          <div class="form-field">
+            <label>PIR Status</label>
+            <select id="fPir">
+              <option>Not Required</option>
+              <option>Pending Draft</option>
+              <option>Drafted On Time</option>
+              <option>Late</option>
+              <option>Approved</option>
+            </select>
+          </div>
+          <div class="form-field full">
+            <label>Summary &amp; Latest Update Note</label>
+            <textarea id="fSummary" rows="3" required></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" onclick="closeModal('issueModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Configuration &amp; Google Sheet Linkage</h3>
+        <button class="btn btn-sm" onclick="closeModal('settingsModal')">✕</button>
+      </div>
+      <div class="form-grid">
+        <div class="form-field full">
+          <label>Google Sheet ID (linked log workbook)</label>
+          <input type="text" id="cfgSheetId" />
+        </div>
+        <div class="form-field full">
+          <label>Jira Base URL (used for all Issue Key hyperlinks)</label>
+          <input type="text" id="cfgJiraUrl" />
+        </div>
+        <div class="form-field full">
+          <label>Confluence PIR Template URL</label>
+          <input type="text" id="cfgPirUrl" />
+        </div>
+        <div class="form-field full">
+          <label>Optional Published CSV URL (File → Share → Publish to web → Incident_And_Issue_Log as CSV)</label>
+          <input type="text" id="cfgCsvUrl" placeholder="Leave blank to use Google Visualization API with Sheet ID above" />
+        </div>
+      </div>
+      <p style="font-size:11px; color:var(--muted); margin-top:10px;">
+        Note: To allow direct browser sync via <strong>Sync Google Sheet</strong>, set the Google Sheet sharing to <em>Anyone with the link (Viewer)</em> or publish the <code>Incident_And_Issue_Log</code> tab as CSV and paste the URL above.
+      </p>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('settingsModal')">Close</button>
+        <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import / Paste from Google Sheet Modal -->
+  <div class="modal-backdrop" id="importModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Import Data from Google Sheet (Workspace-Safe)</h3>
+        <button class="btn btn-sm" onclick="closeModal('importModal')">✕</button>
+      </div>
+      <p style="font-size:12px; color:var(--muted); margin-bottom:12px;">
+        Because Kyanon Digital Google Workspace restricts public link sharing, you can sync securely in 3 seconds without changing sharing permissions:
+      </p>
+      <div class="form-grid">
+        <div class="form-field full">
+          <label>Option 1 — Upload CSV (In Google Sheet tab <code>Incident_And_Issue_Log</code>: File → Download → CSV)</label>
+          <input type="file" id="csvFileInput" accept=".csv,.tsv,.txt" onchange="handleCsvFileUpload(event)" />
+        </div>
+        <div class="form-field full">
+          <label>Option 2 — Copy &amp; Paste directly from Google Sheet (<code>Cmd+A</code> → <code>Cmd+C</code> in <code>Incident_And_Issue_Log</code>, then <code>Cmd+V</code> below)</label>
+          <textarea id="pasteSheetArea" rows="7" placeholder="Paste rows copied from Google Sheet (tab-separated) or CSV text here..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('importModal')">Cancel</button>
+        <button class="btn btn-primary" onclick="importFromPastedText()">Import &amp; Update Dashboard</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cadence Report Generator Modal -->
+  <div class="modal-backdrop" id="reportModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="reportModalTitle">Cadence Status Report Preview</h3>
+        <button class="btn btn-sm" onclick="closeModal('reportModal')">✕</button>
+      </div>
+      <pre id="reportPreview" class="report-preview"></pre>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('reportModal')">Close</button>
+        <button class="btn btn-success" onclick="copyReportText()">📋 Copy to Clipboard</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const DEFAULT_CONFIG = {
+      sheetId: "1u7XUyRxeqS09pK52yeemd6i4aLcDbsSu29p3_36CM2w",
+      jiraBaseUrl: "https://nickscali.atlassian.net/browse/",
+      pirUrl: "https://nickscali.atlassian.net/wiki/spaces/OP/pages/3403644932",
+      annex7Url: "https://docs.google.com/document/d/1nc209OTo12YOCimGb0YIBaDxu37Fqiyq/edit",
+      publishedCsvUrl: ""
+    };
+
+    const COVERAGE_WINDOWS = [
+      { id: "W1", aedt: "07:30-12:30", vn: "03:30-08:30", wkday: "P1 On-Call Only (Support DevOps)", wkend: "Staffed All Priorities (Support DevOps)", sla: "Wkday: P1 | Wkend: P1, P2" },
+      { id: "W2", aedt: "12:30-18:00", vn: "08:30-14:00", wkday: "Staffed All Priorities (Dev DevOps)", wkend: "Staffed All Priorities (Support DevOps)", sla: "Wkday: P1–P4 (9-5) | Wkend: P1, P2" },
+      { id: "W3", aedt: "18:00-22:00", vn: "14:00-18:00", wkday: "Staffed All Priorities (Dev DevOps)", wkend: "Staffed All Priorities (Support DevOps)", sla: "P1, P2 (q30m / q2h Slack)" },
+      { id: "W4", aedt: "22:00-04:00", vn: "18:00-24:00", wkday: "Staffed All Priorities (Support DevOps)", wkend: "Staffed All Priorities (Support DevOps)", sla: "P1, P2 (UK & ERP batch)" },
+      { id: "W5", aedt: "04:00-07:30", vn: "24:00-03:30", wkday: "P1 On-Call Only (Support DevOps)", wkend: "P1 On-Call Only (Support DevOps)", sla: "P1 Only (24/7)" }
+    ];
+
+    const BASELINE_ISSUES = [
+      { date: "2026-12-21", key: "WWS-101", source: "Better Stack", system: "Website AU/NZ", severity: "P1", tier: "L2", status: "Resolved", window: "W2 (12:30-18:00 AEDT)", cadence: "30m (P1)", ackMin: 2, respMin: 8, restMin: 42, pauseMin: 0, ackMet: "Yes", respMet: "Yes", restMet: "Yes", updMet: "Yes", pir: "Drafted On Time", assignee: "Senior DevOps Lead", summary: "[Sample] Checkout 502 gateway timeout on AU storefront; Redis cache flushed & pod scaled." },
+      { date: "2026-12-21", key: "WWS-102", source: "AWS CloudWatch", system: "WebHub", severity: "P2", tier: "L2", status: "Resolved", window: "W3 (18:00-22:00 AEDT)", cadence: "2h (P2)", ackMin: 4, respMin: 18, restMin: 135, pauseMin: 0, ackMet: "Yes", respMet: "Yes", restMet: "Yes", updMet: "Yes", pir: "Drafted On Time", assignee: "L1 Shift Eng", summary: "[Sample] WebHub order variation sync lag; worker queue restarted and cleared." },
+      { date: "2026-12-22", key: "OP-204", source: "Jira OP", system: "Integrations - ERP", severity: "P2", tier: "L2", status: "Resolved", window: "W4 (22:00-04:00 AEDT)", cadence: "2h (P2)", ackMin: 3, respMin: 15, restMin: 190, pauseMin: 45, ackMet: "Yes", respMet: "Yes", restMet: "Yes", updMet: "Yes", pir: "Approved", assignee: "Senior DevOps Lead", summary: "[Sample] Overnight ERP stock feed stalled; 45m iCube/ERP pause logged in Slack." },
+      { date: "2026-12-22", key: "WDP-089", source: "Jira WDP", system: "Website Plush", severity: "P3", tier: "L3", status: "Resolved", window: "W2 (12:30-18:00 AEDT)", cadence: "Daily (P3)", ackMin: 4, respMin: 90, restMin: 420, pauseMin: 0, ackMet: "Yes", respMet: "Yes", restMet: "Yes", updMet: "Yes", pir: "Not Required", assignee: "KD Tech Lead", summary: "[Sample] Category filter pagination glitch with workaround; permanent fix queued next sprint." },
+      { date: "2026-12-23", key: "WWS-105", source: "Better Stack", system: "Website UK", severity: "P1", tier: "L2", status: "Resolved", window: "W4 (22:00-04:00 AEDT)", cadence: "30m (P1)", ackMin: 3, respMin: 11, restMin: 68, pauseMin: 15, ackMet: "Yes", respMet: "Yes", restMet: "Yes", updMet: "Yes", pir: "Drafted On Time", assignee: "Senior DevOps Lead", summary: "[Sample] UK Adyen webhook signature mismatch during UK trading; rolled back config." },
+      { date: "2026-12-23", key: "WWS-106", source: "Slack", system: "Integrations - Contentful", severity: "P3", tier: "L1", status: "In Progress", window: "W2 (12:30-18:00 AEDT)", cadence: "Daily (P3)", ackMin: 4, respMin: 110, restMin: "", pauseMin: 0, ackMet: "Yes", respMet: "Yes", restMet: "N/A", updMet: "Yes", pir: "Not Required", assignee: "L1 Shift Eng", summary: "[Sample] Contentful preview webhook delay for Plush banner; monitoring retry queue." },
+      { date: "2026-12-24", key: "OP-209", source: "AWS CloudWatch", system: "Pipeline/Hosting", severity: "P2", tier: "L2", status: "Resolved", window: "W1 (07:30-12:30 AEDT)", cadence: "2h (P2)", ackMin: 4, respMin: 22, restMin: 165, pauseMin: 0, ackMet: "Yes", respMet: "Yes", restMet: "Yes", updMet: "Yes", pir: "Pending Draft", assignee: "Senior DevOps Lead", summary: "[Sample] Staging-to-Prod pipeline runner memory spike; runner autoscaling tuned." },
+      { date: "2026-12-25", key: "WWS-108", source: "Better Stack", system: "Website AU/NZ", severity: "P2", tier: "L2", status: "Resolved", window: "W2 (12:30-18:00 AEDT)", cadence: "2h (P2)", ackMin: 3, respMin: 20, restMin: 210, pauseMin: 0, ackMet: "Yes", respMet: "Yes", restMet: "Yes", updMet: "Yes", pir: "Pending Draft", assignee: "L1 Shift Eng", summary: "[Sample] Delivery fee engine timeout on regional postcodes (holiday staffed shift)." },
+      { date: "2026-12-26", key: "WWS-110", source: "Better Stack", system: "Website AU/NZ", severity: "P1", tier: "L2", status: "In Progress", window: "W2 (12:30-18:00 AEDT)", cadence: "30m (P1)", ackMin: 2, respMin: 9, restMin: "", pauseMin: 0, ackMet: "Yes", respMet: "Yes", restMet: "N/A", updMet: "Yes", pir: "Pending Draft", assignee: "Senior DevOps Lead", summary: "[Sample] Boxing Day traffic surge on checkout API; active 30m Slack updates underway." },
+      { date: "2026-12-26", key: "WWS-111", source: "Jira WWS", system: "WebHub", severity: "P2", tier: "L2", status: "Unresolved", window: "W3 (18:00-22:00 AEDT)", cadence: "2h (P2)", ackMin: 4, respMin: 25, restMin: "", pauseMin: 0, ackMet: "Yes", respMet: "Yes", restMet: "N/A", updMet: "Yes", pir: "Pending Draft", assignee: "L1 Shift Eng", summary: "[Sample] Store WebHub receipt print intermittently failing in NSW; triaging with store team." },
+      { date: "2026-12-27", key: "WDP-092", source: "Jira WDP", system: "Integrations - Nosto", severity: "P4", tier: "L3", status: "Unresolved", window: "W2 (12:30-18:00 AEDT)", cadence: "Weekly (P4)", ackMin: 10, respMin: 180, restMin: "", pauseMin: 0, ackMet: "Yes", respMet: "Yes", restMet: "N/A", updMet: "Yes", pir: "Not Required", assignee: "KD Tech Lead", summary: "[Sample] Minor cosmetic alignment on Nosto recommendation carousel on mobile." },
+      { date: "2026-12-27", key: "OP-214", source: "AWS CloudWatch", system: "Integrations - ERP", severity: "P3", tier: "L1", status: "In Progress", window: "W1 (07:30-12:30 AEDT)", cadence: "Daily (P3)", ackMin: 5, respMin: 65, restMin: "", pauseMin: 0, ackMet: "Yes", respMet: "Yes", restMet: "N/A", updMet: "Yes", pir: "Not Required", assignee: "L1 Shift Eng", summary: "[Sample] Non-urgent product feed delta warning; workaround applied, verifying batch." }
+    ];
+
+    const CADENCE_INFO = {
+      "30m": {
+        title: "Every 30 Minutes — P1 Critical Incident Update View",
+        desc: "24/7 SLA applies: 5-min Automated Alert Ack, 15-min Response, 2-hr Restore, mandatory Slack updates every 30 minutes (never paused during 3rd-party/iCube waits).",
+        minutes: 30
+      },
+      "2h": {
+        title: "Every 2 Hours — P2 High Staffed-Hours Update View",
+        desc: "Applies during Staffed Support Hours only: 30-min Response, 4-hr Restore, 2-business-day Permanent Fix, mandatory Slack updates every 2 hours.",
+        minutes: 120
+      },
+      "Daily": {
+        title: "Daily Operations Digest — P3 Medium & Shift Handover View",
+        desc: "Daily monitoring summary across 5 AEDT ↔ GMT+7 coverage windows, P3 4-hr business response / 2-day restore tracking, and Stage A/B handover checks.",
+        minutes: 1440
+      },
+      "Weekly": {
+        title: "Weekly Executive & PIR Summary — P4 Low & Schedule 1 Scorecard View",
+        desc: "Weekly P4 backlog prioritization, PIR 3-business-day draft compliance, pir-action tracking, and Monthly RAG Scorecard / Service Credit projection.",
+        minutes: 10080
+      },
+      "All": {
+        title: "All Report Cadences — Full Annex 7 Production Support Log",
+        desc: "Consolidated view across P1 (30m), P2 (2h), P3 (Daily), and P4 (Weekly) incidents, tasks, and alert-driven Jira tickets.",
+        minutes: 30
+      }
+    };
+
+    let config = loadConfig();
+    let issues = loadIssues();
+    let currentCadence = "30m";
+    let currentStatus = "All";
+    let charts = {};
+
+    function loadConfig() {
+      try {
+        const saved = JSON.parse(localStorage.getItem("nick_scali_cfg_v1") || "{}");
+        return { ...DEFAULT_CONFIG, ...saved };
+      } catch { return { ...DEFAULT_CONFIG }; }
+    }
+
+    function loadIssues() {
+      try {
+        const saved = localStorage.getItem("nick_scali_issues_v1");
+        if (saved) return JSON.parse(saved);
+      } catch {}
+      return JSON.parse(JSON.stringify(BASELINE_ISSUES));
+    }
+
+    function persistIssues() {
+      localStorage.setItem("nick_scali_issues_v1", JSON.stringify(issues));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+    }
+
+    function applyLinks() {
+      document.getElementById("openSheetLink").href = `https://docs.google.com/spreadsheets/d/${config.sheetId}/edit`;
+      document.getElementById("openAnnexLink").href = config.annex7Url;
+    }
+
+    function setCadence(cadence) {
+      currentCadence = cadence;
+      document.querySelectorAll(".cadence-tab").forEach(b => {
+        b.classList.toggle("active", b.dataset.cadence === cadence);
+      });
+      const info = CADENCE_INFO[cadence];
+      document.getElementById("briefTitle").textContent = info.title;
+      document.getElementById("briefDesc").textContent = info.desc;
+      updateCountdown();
+      renderAll();
+    }
+
+    function setStatusFilter(status) {
+      currentStatus = status;
+      document.querySelectorAll(".status-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.status === status);
+      });
+      renderAll();
+    }
+
+    function matchesCadence(item) {
+      if (currentCadence === "All") return true;
+      if (currentCadence === "30m") return item.severity === "P1" || (item.cadence || "").startsWith("30m");
+      if (currentCadence === "2h") return item.severity === "P2" || (item.cadence || "").startsWith("2h");
+      if (currentCadence === "Daily") return ["P1", "P2", "P3"].includes(item.severity);
+      if (currentCadence === "Weekly") return true;
+      return true;
+    }
+
+    function getFilteredIssues(ignoreStatus = false) {
+      const sev = document.getElementById("sevFilter").value;
+      const win = document.getElementById("winFilter").value;
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      return issues.filter(item => {
+        if (!matchesCadence(item)) return false;
+        if (!ignoreStatus && currentStatus !== "All" && item.status !== currentStatus) return false;
+        if (sev !== "All" && item.severity !== sev) return false;
+        if (win !== "All" && item.window !== win) return false;
+        if (q) {
+          const hay = `${item.key} ${item.system} ${item.assignee} ${item.summary} ${item.source}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function computeScorecard(dataset) {
+      const ackEligible = dataset.filter(i => i.ackMet && i.ackMet !== "N/A");
+      const ackPct = ackEligible.length ? (ackEligible.filter(i => i.ackMet === "Yes").length / ackEligible.length) * 100 : 100;
+      const p1RespMiss = dataset.filter(i => i.severity === "P1" && i.respMet === "No").length;
+      const p1RestMiss = dataset.filter(i => i.severity === "P1" && i.restMet === "No").length;
+      const p2RespMiss = dataset.filter(i => i.severity === "P2" && i.respMet === "No").length;
+      const p2RestMiss = dataset.filter(i => i.severity === "P2" && i.restMet === "No").length;
+      const p2Misses = p2RespMiss + p2RestMiss;
+      const updPct = dataset.length ? (dataset.filter(i => i.updMet === "Yes").length / dataset.length) * 100 : 100;
+      const pirLate = dataset.filter(i => i.pir === "Late").length;
+      const jiraPct = dataset.length ? (dataset.filter(i => i.key && i.key.trim() !== "").length / dataset.length) * 100 : 100;
+
+      const rows = [
+        { id: 1, name: "Alerts ack within 5m (Better Stack & CloudWatch)", green: "95%+", actual: `${ackPct.toFixed(1)}%`, rag: ackPct >= 95 ? "Green" : ackPct >= 85 ? "Amber" : "Red" },
+        { id: 2, name: "P1 response within 15 minutes", green: "0 misses", actual: `${p1RespMiss} misses`, rag: p1RespMiss === 0 ? "Green" : p1RespMiss === 1 ? "Amber" : "Red" },
+        { id: 3, name: "P1 restore within 2 hours (excl. 3rd-party)", green: "0 misses", actual: `${p1RestMiss} misses`, rag: p1RestMiss === 0 ? "Green" : p1RestMiss === 1 ? "Amber" : "Red" },
+        { id: 4, name: "P2 response (30m) & restore (4h), staffed hrs", green: "0–1 misses", actual: `${p2Misses} misses`, rag: p2Misses <= 1 ? "Green" : p2Misses === 2 ? "Amber" : "Red" },
+        { id: 5, name: "Incident updates on time (P1 q30m, P2 q2h)", green: "90%+", actual: `${updPct.toFixed(1)}%`, rag: updPct >= 90 ? "Green" : updPct >= 75 ? "Amber" : "Red" },
+        { id: 6, name: "PIR drafted on Nick Scali template <= 3 bus. days", green: "All on time", actual: `${pirLate} late`, rag: pirLate === 0 ? "Green" : "Amber" },
+        { id: 7, name: "Jira ticket raised for every incident & alert", green: "95%+", actual: `${jiraPct.toFixed(1)}%`, rag: jiraPct >= 95 ? "Green" : jiraPct >= 85 ? "Amber" : "Red" },
+        { id: 8, name: "[Hygiene] Monthly report received by due date", green: "On time", actual: "On time", rag: "Green" },
+        { id: 9, name: "[Hygiene] Rosters & escalation contacts current", green: "Current", actual: "Current", rag: "Green" },
+        { id: 10, name: "[Hygiene] Stage B handover conditions on track", green: "On plan", actual: "On plan", rag: "Green" }
+      ];
+
+      const svcRags = rows.slice(0, 7).map(r => r.rag);
+      const allRags = rows.map(r => r.rag);
+      const overall = svcRags.includes("Red") ? "Red" : allRags.includes("Amber") ? "Amber" : "Green";
+      const creditMisses = p1RespMiss + p1RestMiss + p2Misses;
+      const creditPct = Math.min(20, creditMisses * 5);
+
+      return { rows, overall, ackPct, updPct, jiraPct, creditMisses, creditPct };
+    }
+
+    function renderKPIs(sc) {
+      const total = issues.length;
+      const unresolved = issues.filter(i => i.status === "Unresolved").length;
+      const inProg = issues.filter(i => i.status === "In Progress").length;
+      const resolved = issues.filter(i => i.status === "Resolved").length;
+      const respOk = issues.filter(i => i.respMet === "Yes").length;
+      const respPct = total ? ((respOk / total) * 100).toFixed(1) : "100.0";
+      const restEligible = issues.filter(i => i.restMet && i.restMet !== "N/A");
+      const restPct = restEligible.length ? ((restEligible.filter(i => i.restMet === "Yes").length / restEligible.length) * 100).toFixed(1) : "100.0";
+
+      const overallCls = sc.overall === "Green" ? "rag-green" : sc.overall === "Amber" ? "rag-amber" : "rag-red";
+
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-label">Total Logged Issues</div>
+          <div class="kpi-value">${total}</div>
+          <div class="kpi-sub">${unresolved} Unresolved • ${inProg} In Progress • ${resolved} Resolved</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Alert Ack ≤ 5 Min</div>
+          <div class="kpi-value">${sc.ackPct.toFixed(1)}% <span class="kpi-rag ${sc.ackPct>=95?'rag-green':sc.ackPct>=85?'rag-amber':'rag-red'}">Target ≥95%</span></div>
+          <div class="kpi-sub">Better Stack &amp; AWS CloudWatch</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Response / Restore SLA</div>
+          <div class="kpi-value">${respPct}% / ${restPct}%</div>
+          <div class="kpi-sub">Update Cadence On-Time: ${sc.updPct.toFixed(1)}% (Target ≥90%)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Monthly Scorecard Rating</div>
+          <div class="kpi-value">${sc.overall} <span class="kpi-rag ${overallCls}">Schedule 1</span></div>
+          <div class="kpi-sub">2 consec. Red or 3/6m = 30d termination risk</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Service Credit Exposure</div>
+          <div class="kpi-value">${sc.creditPct}% <span class="kpi-rag ${sc.creditPct===0?'rag-green':'rag-red'}">Cap 20%</span></div>
+          <div class="kpi-sub">${sc.creditMisses} P1/P2 miss(es) × 5% monthly fee</div>
+        </div>
+      `;
+    }
+
+    function renderCharts(sc) {
+      // 1. Daily Issue Detection Chart
+      const dates = [...new Set(issues.map(i => i.date))].sort();
+      const countBy = (d, s) => issues.filter(i => i.date === d && i.severity === s).length;
+      updateChart("dailyChart", "bar", {
+        labels: dates,
+        datasets: [
+          { label: "P1 Critical", data: dates.map(d => countBy(d, "P1")), backgroundColor: "#ef4444" },
+          { label: "P2 High", data: dates.map(d => countBy(d, "P2")), backgroundColor: "#f59e0b" },
+          { label: "P3 Medium", data: dates.map(d => countBy(d, "P3")), backgroundColor: "#38bdf8" },
+          { label: "P4 Low", data: dates.map(d => countBy(d, "P4")), backgroundColor: "#a78bfa" }
+        ]
+      }, { scales: { x: { stacked: true, ticks: { color: "#94a3b8" } }, y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1, color: "#94a3b8" } } } });
+
+      // 2. SLA Attainment vs Target
+      const respPct = issues.length ? (issues.filter(i => i.respMet === "Yes").length / issues.length) * 100 : 100;
+      const restEl = issues.filter(i => i.restMet && i.restMet !== "N/A");
+      const restPct = restEl.length ? (restEl.filter(i => i.restMet === "Yes").length / restEl.length) * 100 : 100;
+      updateChart("slaChart", "bar", {
+        labels: ["Alert Ack ≤5m", "Response SLA", "Restore SLA", "Updates On Time", "Jira Logged"],
+        datasets: [
+          { label: "Actual (%)", data: [sc.ackPct, respPct, restPct, sc.updPct, sc.jiraPct], backgroundColor: "#10b981" },
+          { label: "Annex 7 Green Target (%)", data: [95, 100, 100, 90, 95], backgroundColor: "rgba(56, 189, 248, 0.35)", borderColor: "#38bdf8", borderWidth: 1 }
+        ]
+      }, { scales: { y: { min: 0, max: 105, ticks: { color: "#94a3b8" } }, x: { ticks: { color: "#94a3b8" } } } });
+
+      // 3. Coverage Window Distribution
+      const winLabels = ["W1 (07:30-12:30 AEDT)", "W2 (12:30-18:00 AEDT)", "W3 (18:00-22:00 AEDT)", "W4 (22:00-04:00 AEDT)", "W5 (04:00-07:30 AEDT)"];
+      updateChart("windowChart", "bar", {
+        labels: ["W1 07:30–12:30", "W2 12:30–18:00", "W3 18:00–22:00", "W4 22:00–04:00", "W5 04:00–07:30"],
+        datasets: [
+          { label: "Unresolved / In Progress", data: winLabels.map(w => issues.filter(i => i.window === w && i.status !== "Resolved").length), backgroundColor: "#f59e0b" },
+          { label: "Resolved", data: winLabels.map(w => issues.filter(i => i.window === w && i.status === "Resolved").length), backgroundColor: "#10b981" }
+        ]
+      }, { scales: { x: { stacked: true, ticks: { color: "#94a3b8" } }, y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1, color: "#94a3b8" } } } });
+
+      // 4. Status Doughnut
+      updateChart("statusChart", "doughnut", {
+        labels: ["Unresolved", "In Progress", "Resolved"],
+        datasets: [{
+          data: [
+            issues.filter(i => i.status === "Unresolved").length,
+            issues.filter(i => i.status === "In Progress").length,
+            issues.filter(i => i.status === "Resolved").length
+          ],
+          backgroundColor: ["#ef4444", "#f59e0b", "#10b981"],
+          borderColor: "#162033",
+          borderWidth: 2
+        }]
+      }, { cutout: "62%" });
+    }
+
+    function updateChart(id, type, data, extraOptions = {}) {
+      if (charts[id]) charts[id].destroy();
+      const ctx = document.getElementById(id).getContext("2d");
+      charts[id] = new Chart(ctx, {
+        type,
+        data,
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: "#cbd5e1", font: { size: 11 } } }
+          },
+          ...extraOptions
+        }
+      });
+    }
+
+    function renderIssueTable() {
+      // Counts reflect current cadence/other filters regardless of status tab
+      const baseFiltered = getFilteredIssues(true);
+      document.getElementById("cntAll").textContent = baseFiltered.length;
+      document.getElementById("cntUnresolved").textContent = baseFiltered.filter(i => i.status === "Unresolved").length;
+      document.getElementById("cntInProgress").textContent = baseFiltered.filter(i => i.status === "In Progress").length;
+      document.getElementById("cntResolved").textContent = baseFiltered.filter(i => i.status === "Resolved").length;
+
+      const rows = getFilteredIssues(false);
+      const tbody = document.getElementById("issueTableBody");
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="12" style="text-align:center; color:var(--muted); padding:24px;">No issues match the selected cadence &amp; status filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(item => {
+        const idx = issues.indexOf(item);
+        const jiraUrl = `${config.jiraBaseUrl}${encodeURIComponent(item.key)}`;
+        const statusCls = item.status === "In Progress" ? "InProgress" : item.status;
+        const pirBadge = item.pir && item.pir !== "Not Required"
+          ? `<a href="${config.pirUrl}" target="_blank" rel="noopener" title="Open Confluence PIR Template">PIR: ${item.pir}</a>`
+          : `<span style="color:var(--muted);">PIR: N/A</span>`;
+
+        return `
+          <tr>
+            <td style="white-space:nowrap;">${item.date}</td>
+            <td>
+              <a class="issue-link" href="${jiraUrl}" target="_blank" rel="noopener">${escapeHtml(item.key)} ↗</a>
+              <div style="font-size:10px; color:var(--muted); margin-top:2px;">${escapeHtml(item.source)}</div>
+            </td>
+            <td>
+              <strong>${escapeHtml(item.system)}</strong>
+              <div style="font-size:10px; color:var(--muted);">${escapeHtml(item.assignee || "Unassigned")}</div>
+            </td>
+            <td><span class="badge sev-${item.severity}">${item.severity}</span></td>
+            <td>${escapeHtml(item.tier)}</td>
+            <td style="white-space:nowrap; font-size:11px;">${escapeHtml(item.window)}</td>
+            <td style="white-space:nowrap; font-size:11px;">${escapeHtml(item.cadence)}</td>
+            <td>
+              <select class="inline-status ${statusCls}" onchange="quickUpdateStatus(${idx}, this.value)">
+                <option value="Unresolved" ${item.status==="Unresolved"?"selected":""}>Unresolved</option>
+                <option value="In Progress" ${item.status==="In Progress"?"selected":""}>In Progress</option>
+                <option value="Resolved" ${item.status==="Resolved"?"selected":""}>Resolved</option>
+              </select>
+            </td>
+            <td style="white-space:nowrap; font-size:11px;">
+              ${item.ackMin !== "" ? item.ackMin + "m" : "-"} / ${item.respMin !== "" ? item.respMin + "m" : "-"} / ${item.restMin !== "" ? item.restMin + "m" : "Active"}
+            </td>
+            <td style="font-size:11px;">
+              <div>Ack: <strong>${item.ackMet}</strong> • Resp: <strong>${item.respMet}</strong> • Rest: <strong>${item.restMet}</strong></div>
+              <div style="font-size:10px;">${pirBadge}</div>
+            </td>
+            <td style="max-width:300px; font-size:11px; color:#cbd5e1;">${escapeHtml(item.summary)}</td>
+            <td><button class="btn btn-sm" onclick="openIssueModal(${idx})">✎ Edit</button></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderScorecardAndCoverage(sc) {
+      document.getElementById("scorecardBody").innerHTML = sc.rows.map(r => {
+        const cls = r.rag === "Green" ? "rag-green" : r.rag === "Amber" ? "rag-amber" : "rag-red";
+        return `
+          <tr>
+            <td><strong>${r.id}</strong></td>
+            <td>${r.name}</td>
+            <td>${r.green}</td>
+            <td><strong>${r.actual}</strong></td>
+            <td><span class="badge ${cls}">${r.rag}</span></td>
+          </tr>
+        `;
+      }).join("");
+
+      const badge = document.getElementById("overallScorecardBadge");
+      badge.textContent = `Overall: ${sc.overall}`;
+      badge.className = `badge ${sc.overall==="Green"?"rag-green":sc.overall==="Amber"?"rag-amber":"rag-red"}`;
+
+      document.getElementById("coverageBody").innerHTML = COVERAGE_WINDOWS.map(w => `
+        <tr>
+          <td><strong>${w.id}</strong></td>
+          <td style="white-space:nowrap;">${w.aedt}<div style="font-size:10px; color:var(--muted);">VN: ${w.vn}</div></td>
+          <td style="font-size:11px;">${w.wkday}</td>
+          <td style="font-size:11px;">${w.wkend}</td>
+          <td style="font-size:11px;">${w.sla}</td>
+        </tr>
+      `).join("");
+    }
+
+    function quickUpdateStatus(idx, newStatus) {
+      issues[idx].status = newStatus;
+      persistIssues();
+      renderAll();
+      showToast(`Updated ${issues[idx].key} → ${newStatus} (saved locally)`);
+    }
+
+    function openIssueModal(idx = -1) {
+      document.getElementById("editIndex").value = idx;
+      if (idx >= 0) {
+        const it = issues[idx];
+        document.getElementById("issueModalTitle").textContent = `Edit Issue — ${it.key}`;
+        document.getElementById("fDate").value = it.date;
+        document.getElementById("fKey").value = it.key;
+        document.getElementById("fSource").value = it.source;
+        document.getElementById("fSystem").value = it.system;
+        document.getElementById("fSeverity").value = it.severity;
+        document.getElementById("fTier").value = it.tier;
+        document.getElementById("fStatus").value = it.status;
+        document.getElementById("fWindow").value = it.window;
+        document.getElementById("fCadence").value = it.cadence;
+        document.getElementById("fAssignee").value = it.assignee;
+        document.getElementById("fAckMin").value = it.ackMin;
+        document.getElementById("fRespMin").value = it.respMin;
+        document.getElementById("fRestMin").value = it.restMin;
+        document.getElementById("fPauseMin").value = it.pauseMin || 0;
+        document.getElementById("fAckMet").value = it.ackMet;
+        document.getElementById("fRespMet").value = it.respMet;
+        document.getElementById("fRestMet").value = it.restMet;
+        document.getElementById("fUpdMet").value = it.updMet;
+        document.getElementById("fPir").value = it.pir;
+        document.getElementById("fSummary").value = it.summary;
+      } else {
+        document.getElementById("issueModalTitle").textContent = "Log New Incident / Issue";
+        document.getElementById("issueForm").reset();
+        document.getElementById("fDate").value = new Date().toISOString().slice(0, 10);
+        document.getElementById("fStatus").value = "Unresolved";
+        document.getElementById("fPauseMin").value = 0;
+        autoCadenceFromSeverity();
+      }
+      document.getElementById("issueModal").classList.add("open");
+    }
+
+    function autoCadenceFromSeverity() {
+      const s = document.getElementById("fSeverity").value;
+      const map = { P1: "30m (P1)", P2: "2h (P2)", P3: "Daily (P3)", P4: "Weekly (P4)" };
+      document.getElementById("fCadence").value = map[s] || "Daily (P3)";
+    }
+
+    function saveIssueForm(e) {
+      e.preventDefault();
+      const idx = parseInt(document.getElementById("editIndex").value, 10);
+      const record = {
+        date: document.getElementById("fDate").value,
+        key: document.getElementById("fKey").value.trim(),
+        source: document.getElementById("fSource").value,
+        system: document.getElementById("fSystem").value,
+        severity: document.getElementById("fSeverity").value,
+        tier: document.getElementById("fTier").value,
+        status: document.getElementById("fStatus").value,
+        window: document.getElementById("fWindow").value,
+        cadence: document.getElementById("fCadence").value,
+        assignee: document.getElementById("fAssignee").value.trim(),
+        ackMin: document.getElementById("fAckMin").value === "" ? "" : Number(document.getElementById("fAckMin").value),
+        respMin: document.getElementById("fRespMin").value === "" ? "" : Number(document.getElementById("fRespMin").value),
+        restMin: document.getElementById("fRestMin").value === "" ? "" : Number(document.getElementById("fRestMin").value),
+        pauseMin: Number(document.getElementById("fPauseMin").value || 0),
+        ackMet: document.getElementById("fAckMet").value,
+        respMet: document.getElementById("fRespMet").value,
+        restMet: document.getElementById("fRestMet").value,
+        updMet: document.getElementById("fUpdMet").value,
+        pir: document.getElementById("fPir").value,
+        summary: document.getElementById("fSummary").value.trim()
+      };
+      if (idx >= 0) {
+        issues[idx] = record;
+        showToast(`Saved updates to ${record.key}`);
+      } else {
+        issues.unshift(record);
+        showToast(`Logged new issue ${record.key}`);
+      }
+      persistIssues();
+      closeModal("issueModal");
+      renderAll();
+    }
+
+    function openSettingsModal() {
+      document.getElementById("cfgSheetId").value = config.sheetId;
+      document.getElementById("cfgJiraUrl").value = config.jiraBaseUrl;
+      document.getElementById("cfgPirUrl").value = config.pirUrl;
+      document.getElementById("cfgCsvUrl").value = config.publishedCsvUrl || "";
+      document.getElementById("settingsModal").classList.add("open");
+    }
+
+    function saveSettings() {
+      config.sheetId = document.getElementById("cfgSheetId").value.trim() || DEFAULT_CONFIG.sheetId;
+      config.jiraBaseUrl = document.getElementById("cfgJiraUrl").value.trim() || DEFAULT_CONFIG.jiraBaseUrl;
+      config.pirUrl = document.getElementById("cfgPirUrl").value.trim() || DEFAULT_CONFIG.pirUrl;
+      config.publishedCsvUrl = document.getElementById("cfgCsvUrl").value.trim();
+      localStorage.setItem("nick_scali_cfg_v1", JSON.stringify(config));
+      applyLinks();
+      closeModal("settingsModal");
+      renderAll();
+      showToast("Settings saved & hyperlinks updated");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    function openImportModal() {
+      document.getElementById("pasteSheetArea").value = "";
+      document.getElementById("csvFileInput").value = "";
+      document.getElementById("importModal").classList.add("open");
+    }
+
+    function handleCsvFileUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        document.getElementById("pasteSheetArea").value = ev.target.result;
+        importFromPastedText();
+      };
+      reader.readAsText(file);
+    }
+
+    function importFromPastedText() {
+      const raw = document.getElementById("pasteSheetArea").value.trim();
+      if (!raw) { showToast("Please paste Sheet rows or choose a CSV file first."); return; }
+      const isTsv = raw.includes("\t") && (raw.split("\n")[0].split("\t").length >= 10);
+      const rows = isTsv ? raw.split(/\r?\n/).map(line => line.split("\t")) : parseCsv(raw);
+      const dataRows = (rows[0] && String(rows[0][0]).toLowerCase().includes("detected_date")) ? rows.slice(1) : rows;
+      const imported = mapRowsToIssues(dataRows);
+      if (!imported.length) {
+        showToast("Could not parse valid rows. Copy full rows from Incident_And_Issue_Log (cols A–V).");
+        return;
+      }
+      issues = imported;
+      persistIssues();
+      const pill = document.getElementById("syncPill");
+      pill.textContent = `Imported ${imported.length} rows`;
+      pill.className = "sync-pill live";
+      closeModal("importModal");
+      renderAll();
+      showToast(`Imported ${imported.length} issues into Dashboard!`);
+    }
+
+    function mapRowsToIssues(rows) {
+      return rows.filter(r => r[0] && r[1]).map(r => ({
+        date: String(r[0]).trim(), key: String(r[1]).trim(),
+        source: String(r[4] || "").trim(), system: String(r[5] || "").trim(),
+        severity: String(r[6] || "P3").trim(), tier: String(r[7] || "L1").trim(),
+        status: String(r[8] || "Unresolved").trim(),
+        window: String(r[9] || "W2 (12:30-18:00 AEDT)").trim(),
+        cadence: String(r[10] || "Daily (P3)").trim(),
+        ackMin: r[11] === "" || r[11] == null ? "" : Number(r[11]),
+        respMin: r[12] === "" || r[12] == null ? "" : Number(r[12]),
+        restMin: r[13] === "" || r[13] == null ? "" : Number(r[13]),
+        pauseMin: Number(r[14] || 0),
+        ackMet: String(r[15] || "Yes").trim(), respMet: String(r[16] || "Yes").trim(),
+        restMet: String(r[17] || "N/A").trim(), updMet: String(r[18] || "Yes").trim(),
+        pir: String(r[19] || "Not Required").trim(), assignee: String(r[20] || "").trim(),
+        summary: String(r[21] || "").trim()
+      }));
+    }
+
+    async function syncFromGoogleSheet() {
+      const pill = document.getElementById("syncPill");
+      try {
+        let rows = [];
+        if (config.publishedCsvUrl) {
+          const res = await fetch(config.publishedCsvUrl);
+          if (!res.ok) throw new Error("CSV fetch failed");
+          const text = await res.text();
+          rows = parseCsv(text).slice(1);
+        } else {
+          const gvizUrl = `https://docs.google.com/spreadsheets/d/${config.sheetId}/gviz/tq?tqx=out:json&sheet=Incident_And_Issue_Log`;
+          const res = await fetch(gvizUrl);
+          if (!res.ok) throw new Error("Sheet not public / auth required");
+          const raw = await res.text();
+          const jsonText = raw.substring(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
+          const parsed = JSON.parse(jsonText);
+          rows = (parsed.table.rows || []).map(r => (r.c || []).map(cell => (cell && (cell.f || cell.v !== null)) ? (cell.v ?? "") : ""));
+        }
+        const imported = mapRowsToIssues(rows);
+        if (!imported.length) throw new Error("No rows parsed");
+        issues = imported;
+        persistIssues();
+        pill.textContent = "Synced Live from Google Sheet";
+        pill.className = "sync-pill live";
+        renderAll();
+        showToast(`Synced ${imported.length} issues from Google Sheet!`);
+      } catch (err) {
+        pill.textContent = "Workspace Private — Use Import/Paste";
+        pill.className = "sync-pill local";
+        showToast("Google Workspace blocks public link. Use '📥 Import / Paste Sheet' (Cmd+C from Sheet) instead.");
+      }
+    }
+
+    function parseCsv(text) {
+      const lines = [];
+      let row = [], cur = "", inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i], n = text[i + 1];
+        if (inQuotes) {
+          if (c === '"' && n === '"') { cur += '"'; i++; }
+          else if (c === '"') inQuotes = false;
+          else cur += c;
+        } else {
+          if (c === '"') inQuotes = true;
+          else if (c === ",") { row.push(cur); cur = ""; }
+          else if (c === "\n" || c === "\r") {
+            if (c === "\r" && n === "\n") i++;
+            row.push(cur); lines.push(row); row = []; cur = "";
+          } else cur += c;
+        }
+      }
+      if (cur || row.length) { row.push(cur); lines.push(row); }
+      return lines;
+    }
+
+    function openReportGenerator() {
+      const filtered = getFilteredIssues(false);
+      const sc = computeScorecard(issues);
+      const nowAedt = new Date().toLocaleString("en-AU", { timeZone: "Australia/Sydney", hour12: false });
+      const labelMap = {
+        "30m": "30-MIN P1 CRITICAL SLACK UPDATE",
+        "2h": "2-HOUR P2 HIGH SLACK UPDATE",
+        "Daily": "DAILY OPERATIONS DIGEST",
+        "Weekly": "WEEKLY EXECUTIVE & SCORECARD REPORT",
+        "All": "FULL PRODUCTION SUPPORT SUMMARY"
+      };
+      const lines = [
+        `[${labelMap[currentCadence]}] Nick Scali × Kyanon Digital`,
+        `Timestamp (Sydney AEDT): ${nowAedt}`,
+        `Scorecard Status: ${sc.overall} | Alert Ack: ${sc.ackPct.toFixed(1)}% | Update SLA: ${sc.updPct.toFixed(1)}% | Credit Exposure: ${sc.creditPct}%`,
+        `Filter Scope: Cadence=${currentCadence}, Status=${currentStatus} (${filtered.length} issues)`,
+        `Google Sheet: https://docs.google.com/spreadsheets/d/${config.sheetId}/edit`,
+        `------------------------------------------------------------`
+      ];
+      filtered.forEach(i => {
+        lines.push(`• [${i.severity}][${i.status}] ${i.key} (${config.jiraBaseUrl}${i.key}) | ${i.system} | ${i.window} | ${i.summary}`);
+      });
+      document.getElementById("reportModalTitle").textContent = labelMap[currentCadence];
+      document.getElementById("reportPreview").textContent = lines.join("\n");
+      document.getElementById("reportModal").classList.add("open");
+    }
+
+    function copyReportText() {
+      navigator.clipboard.writeText(document.getElementById("reportPreview").textContent);
+      showToast("Cadence report copied to clipboard!");
+    }
+
+    function exportIssuesCsv() {
+      const header = ["Date","Issue_Key","Issue_URL","Source","System_Market","Severity","Tier","Status","Coverage_Window","Report_Cadence","Ack_Min","Resp_Min","Rest_Min","3rd_Party_Pause_Min","Ack_Met","Resp_Met","Rest_Met","Update_Met","PIR_Status","Assignee","Summary"];
+      const csvRows = [header.join(",")].concat(issues.map(i => [
+        i.date, i.key, `${config.jiraBaseUrl}${i.key}`, i.source, i.system, i.severity, i.tier, i.status, i.window, i.cadence,
+        i.ackMin, i.respMin, i.restMin, i.pauseMin, i.ackMet, i.respMet, i.restMet, i.updMet, i.pir, i.assignee,
+        `"${String(i.summary || "").replace(/"/g, '""')}"`
+      ].join(",")));
+      const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `Nick_Scali_Issues_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+      showToast("Exported CSV file");
+    }
+
+    function copyForGoogleSheet() {
+      const tsv = issues.map(i => [
+        i.date, i.key, `=Settings_And_SLA_Targets!$B$2 & "${i.key}"`, `=HYPERLINK("${config.jiraBaseUrl}${i.key}", "${i.key}")`,
+        i.source, i.system, i.severity, i.tier, i.status, i.window, i.cadence,
+        i.ackMin, i.respMin, i.restMin, i.pauseMin || 0, i.ackMet, i.respMet, i.restMet, i.updMet, i.pir, i.assignee, i.summary
+      ].join("\t")).join("\n");
+      navigator.clipboard.writeText(tsv);
+      showToast("Copied TSV rows — paste into Incident_And_Issue_Log!A2");
+    }
+
+    function resetToBaseline() {
+      issues = JSON.parse(JSON.stringify(BASELINE_ISSUES));
+      persistIssues();
+      renderAll();
+      showToast("Reset to Annex 7 baseline dataset");
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+
+    function updateClocks() {
+      const sydney = new Date().toLocaleTimeString("en-AU", { timeZone: "Australia/Sydney", hour: "2-digit", minute: "2-digit", hour12: false });
+      document.getElementById("sydneyClock").textContent = sydney;
+      updateCountdown();
+    }
+
+    function updateCountdown() {
+      const now = new Date();
+      const totalMin = CADENCE_INFO[currentCadence]?.minutes || 30;
+      if (totalMin >= 1440) {
+        document.getElementById("cadenceCountdown").textContent = totalMin === 1440 ? "Daily 17:00 AEDT" : "Weekly Fri";
+        return;
+      }
+      const minsIntoHour = now.getMinutes();
+      const secsIntoMin = now.getSeconds();
+      const remTotalSec = ((totalMin - (minsIntoHour % totalMin)) * 60) - secsIntoMin;
+      const m = Math.floor(remTotalSec / 60);
+      const s = remTotalSec % 60;
+      document.getElementById("cadenceCountdown").textContent = `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+    }
+
+    function renderAll() {
+      const sc = computeScorecard(issues);
+      renderKPIs(sc);
+      renderCharts(sc);
+      renderIssueTable();
+      renderScorecardAndCoverage(sc);
+    }
+
+    applyLinks();
+    renderAll();
+    updateClocks();
+    setInterval(updateClocks, 1000);
+  </script>
+</body>
+</html>
