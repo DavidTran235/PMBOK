@@ -321,8 +321,9 @@
     </div>
     <div class="topbar-actions">
       <span id="syncPill" class="sync-pill local">Baseline + Local Edits</span>
+      <button class="btn btn-success" onclick="syncFromGoogleSheet(true)" title="Pull latest Jira tasks into Google Sheet and refresh this Dashboard">⚡ Sync Jira → Dashboard</button>
       <button class="btn btn-primary" onclick="openImportModal()">📥 Import / Paste Sheet</button>
-      <button class="btn" onclick="syncFromGoogleSheet()">↻ Sync Live (If Public)</button>
+      <button class="btn" onclick="syncFromGoogleSheet(false)">↻ Sync Sheet</button>
       <a id="openSheetLink" class="btn" target="_blank" rel="noopener">↗ Open Google Sheet</a>
       <a id="openAnnexLink" class="btn" target="_blank" rel="noopener">📄 Annex 7 Doc</a>
       <button class="btn" onclick="openSettingsModal()">⚙ Settings</button>
@@ -700,8 +701,12 @@
           <input type="text" id="cfgPirUrl" />
         </div>
         <div class="form-field full">
+          <label>Apps Script Web App URL (Recommended — Workspace-Safe Live Sync from Jira &amp; Sheet)</label>
+          <input type="text" id="cfgWebAppUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div class="form-field full">
           <label>Optional Published CSV URL (File → Share → Publish to web → Incident_And_Issue_Log as CSV)</label>
-          <input type="text" id="cfgCsvUrl" placeholder="Leave blank to use Google Visualization API with Sheet ID above" />
+          <input type="text" id="cfgCsvUrl" placeholder="Leave blank to use Apps Script Web App URL or Google Visualization API" />
         </div>
       </div>
       <p style="font-size:11px; color:var(--muted); margin-top:10px;">
@@ -764,6 +769,7 @@
       jiraBaseUrl: "https://nickscali.atlassian.net/browse/",
       pirUrl: "https://nickscali.atlassian.net/wiki/spaces/OP/pages/3403644932",
       annex7Url: "https://docs.google.com/document/d/1nc209OTo12YOCimGb0YIBaDxu37Fqiyq/edit",
+      webAppUrl: "",
       publishedCsvUrl: ""
     };
 
@@ -1224,6 +1230,7 @@
       document.getElementById("cfgSheetId").value = config.sheetId;
       document.getElementById("cfgJiraUrl").value = config.jiraBaseUrl;
       document.getElementById("cfgPirUrl").value = config.pirUrl;
+      document.getElementById("cfgWebAppUrl").value = config.webAppUrl || "";
       document.getElementById("cfgCsvUrl").value = config.publishedCsvUrl || "";
       document.getElementById("settingsModal").classList.add("open");
     }
@@ -1232,6 +1239,7 @@
       config.sheetId = document.getElementById("cfgSheetId").value.trim() || DEFAULT_CONFIG.sheetId;
       config.jiraBaseUrl = document.getElementById("cfgJiraUrl").value.trim() || DEFAULT_CONFIG.jiraBaseUrl;
       config.pirUrl = document.getElementById("cfgPirUrl").value.trim() || DEFAULT_CONFIG.pirUrl;
+      config.webAppUrl = document.getElementById("cfgWebAppUrl").value.trim();
       config.publishedCsvUrl = document.getElementById("cfgCsvUrl").value.trim();
       localStorage.setItem("nick_scali_cfg_v1", JSON.stringify(config));
       applyLinks();
@@ -1301,11 +1309,29 @@
       }));
     }
 
-    async function syncFromGoogleSheet() {
+    async function syncFromGoogleSheet(triggerJiraSync = false) {
       const pill = document.getElementById("syncPill");
       try {
         let rows = [];
-        if (config.publishedCsvUrl) {
+        if (config.webAppUrl) {
+          pill.textContent = triggerJiraSync ? "Syncing Jira → Sheet..." : "Loading from Sheet...";
+          pill.className = "sync-pill local";
+          const sep = config.webAppUrl.includes("?") ? "&" : "?";
+          const url = triggerJiraSync ? `${config.webAppUrl}${sep}action=sync` : config.webAppUrl;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`Web App HTTP ${res.status}`);
+          const payload = await res.json();
+          if (!payload.ok) throw new Error(payload.error || "Web App returned error");
+          if (payload.jiraBaseUrl) {
+            config.jiraBaseUrl = payload.jiraBaseUrl;
+            localStorage.setItem("nick_scali_cfg_v1", JSON.stringify(config));
+          }
+          rows = payload.rows || [];
+        } else if (triggerJiraSync) {
+          openSettingsModal();
+          showToast("Hãy dán Apps Script Web App URL vào Settings để bật 1-Click Sync Jira → Dashboard!");
+          return;
+        } else if (config.publishedCsvUrl) {
           const res = await fetch(config.publishedCsvUrl);
           if (!res.ok) throw new Error("CSV fetch failed");
           const text = await res.text();
@@ -1320,17 +1346,18 @@
           rows = (parsed.table.rows || []).map(r => (r.c || []).map(cell => (cell && (cell.f || cell.v !== null)) ? (cell.v ?? "") : ""));
         }
         const imported = mapRowsToIssues(rows);
-        if (!imported.length) throw new Error("No rows parsed");
+        if (!imported.length) throw new Error("No rows parsed from Incident_And_Issue_Log");
         issues = imported;
         persistIssues();
-        pill.textContent = "Synced Live from Google Sheet";
+        pill.textContent = `Synced Live (${imported.length} tasks)`;
         pill.className = "sync-pill live";
-        renderAll();
-        showToast(`Synced ${imported.length} issues from Google Sheet!`);
+        if (triggerJiraSync && currentCadence !== "All") setCadence("All");
+        else renderAll();
+        showToast(`Đã đồng bộ ${imported.length} tasks từ Jira → Google Sheet → Dashboard!`);
       } catch (err) {
-        pill.textContent = "Workspace Private — Use Import/Paste";
+        pill.textContent = "Workspace Private — Use Web App or Import";
         pill.className = "sync-pill local";
-        showToast("Google Workspace blocks public link. Use '📥 Import / Paste Sheet' (Cmd+C from Sheet) instead.");
+        showToast(`Sync error: ${err.message}. Dùng Apps Script Web App URL (Settings) hoặc '📥 Import / Paste Sheet'.`);
       }
     }
 

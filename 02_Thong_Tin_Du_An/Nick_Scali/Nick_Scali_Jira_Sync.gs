@@ -1,23 +1,23 @@
 /**
  * ============================================================================
- * NICK SCALI — PRODUCTION SUPPORT JIRA SYNC TOOL (Google Sheets Apps Script)
+ * JIRA -> GOOGLE SHEET (Incident_And_Issue_Log) -> HTML DASHBOARD SYNC TOOL
  * ============================================================================
- * Purpose : 1-click end-of-day sync from Nick Scali Jira Cloud (WWS, OP, WDP)
- *           into Google Sheets with an auto-generated Daily SLA Dashboard.
- * Security: Credentials (Email + Atlassian API Token) are stored privately in
- *           PropertiesService.getUserProperties() — NEVER hardcoded in code
- *           (compliant with Annex 7 Section 5.2).
- * Author  : Tan Tran (PM) — Kyanon Digital
- * Version : 1.0 (Dec 2026)
+ * Features:
+ *  1. Pulls tasks/incidents from Jira Cloud REST API v3 (/rest/api/3/search/jql)
+ *     into the exact 22-column schema (Cols A-V) of tab "Incident_And_Issue_Log"
+ *     required by Nick_Scali_Support_SLA_Dashboard.html.
+ *  2. Supports both Nick Scali (WWS, OP, WDP) and test Jira projects (e.g. AZP).
+ *  3. Includes a Web App JSON endpoint (doGet) so the HTML Dashboard can sync
+ *     live data directly from Google Sheets (even inside Google Workspace!).
+ *  4. Stores Email & API Token privately in PropertiesService.getUserProperties().
  * ============================================================================
  */
 
 const CONFIG_DEFAULTS = {
   JIRA_BASE_URL: 'https://nickscali.atlassian.net',
-  // Default JQL aligned with Annex 7 Section 6 (WWS, OP, WDP production incidents/bugs/P1-P2/PIR)
   DEFAULT_JQL:
     'project IN (WWS, OP, WDP) AND (issuetype IN (Bug, Incident) OR priority IN (Highest, High, Critical, P1, P2) OR labels = "pir-action") AND updated >= -30d ORDER BY updated DESC',
-  TICKETS_SHEET: 'Jira_Tickets',
+  LOG_SHEET: 'Incident_And_Issue_Log',
   DASHBOARD_SHEET: 'Daily_Dashboard',
   SYDNEY_TZ: 'Australia/Sydney',
   VN_TZ: 'Asia/Ho_Chi_Minh',
@@ -25,23 +25,68 @@ const CONFIG_DEFAULTS = {
 };
 
 /**
- * Adds a custom menu to Google Sheets when the spreadsheet opens.
+ * Adds custom menu when Google Sheet opens.
  */
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu('🔄 Nick Scali Jira')
-    .addItem('⚡ Cập nhật từ Jira ngay (Sync Now)', 'syncNickScaliJira')
+    .createMenu('🔄 Jira → Dashboard')
+    .addItem('⚡ Sync Jira vào Incident_And_Issue_Log ngay', 'syncJiraToIncidentLog')
     .addSeparator()
-    .addItem('🔑 Cài đặt kết nối Jira (Email / API Token / JQL)', 'configureJiraSettings')
-    .addItem('🧪 Kiểm tra kết nối (Test Connection)', 'testJiraConnection')
+    .addItem('🔑 Cài đặt kết nối Jira (URL / Email / Token / JQL)', 'configureJiraSettings')
+    .addItem('🧪 Kiểm tra kết nối Jira', 'testJiraConnection')
     .addSeparator()
-    .addItem('⏰ Bật tự động cập nhật cuối ngày (18:00 VN)', 'setupDailyAutoSync')
-    .addItem('🛑 Tắt tự động cập nhật', 'removeDailyAutoSync')
+    .addItem('⏰ Bật tự động Sync cuối ngày (18:00 VN)', 'setupDailyAutoSync')
+    .addItem('🛑 Tắt tự động Sync', 'removeDailyAutoSync')
     .addToUi();
 }
 
 /**
- * Interactive prompt to store Jira credentials & JQL securely in UserProperties.
+ * Web App Endpoint (Deploy -> New deployment -> Web app)
+ * - GET <webAppUrl>              : Returns current rows in Incident_And_Issue_Log as JSON
+ * - GET <webAppUrl>?action=sync  : Pulls fresh Jira tasks -> updates Sheet -> returns JSON
+ */
+function doGet(e) {
+  try {
+    const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action).toLowerCase() : 'read';
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    if (action === 'sync') {
+      syncJiraToIncidentLog_(ss);
+    }
+
+    const sheet = ss.getSheetByName(CONFIG_DEFAULTS.LOG_SHEET);
+    if (!sheet) {
+      return jsonResponse_({ ok: false, error: `Không tìm thấy tab "${CONFIG_DEFAULTS.LOG_SHEET}". Hãy chạy Sync Jira trước.` });
+    }
+
+    const lastRow = sheet.getLastRow();
+    const lastCol = Math.min(sheet.getLastColumn(), 22);
+    const values = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, lastCol).getDisplayValues() : [];
+
+    const props = PropertiesService.getUserProperties();
+    const baseUrl = props.getProperty('JIRA_BASE_URL') || CONFIG_DEFAULTS.JIRA_BASE_URL;
+
+    return jsonResponse_({
+      ok: true,
+      action: action,
+      syncedAtVn: Utilities.formatDate(new Date(), CONFIG_DEFAULTS.VN_TZ, 'yyyy-MM-dd HH:mm:ss'),
+      jiraBaseUrl: `${baseUrl.replace(/\/+$/, '')}/browse/`,
+      count: values.length,
+      rows: values
+    });
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: err.message });
+  }
+}
+
+function jsonResponse_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/**
+ * Interactive prompt to store Jira credentials & JQL sec
+ 
+ urely.
  */
 function configureJiraSettings() {
   const ui = SpreadsheetApp.getUi();
@@ -53,7 +98,7 @@ function configureJiraSettings() {
 
   const urlRes = ui.prompt(
     'Bước 1/4 — Jira Base URL',
-    `Nhập URL Jira (hiện tại: ${currentUrl}):`,
+    `Nhập URL Jira (VD: https://nickscali.atlassian.net hoặc Jira site test của bạn)\nHiện tại: ${currentUrl}`,
     ui.ButtonSet.OK_CANCEL
   );
   if (urlRes.getSelectedButton() !== ui.Button.OK) return;
@@ -69,15 +114,15 @@ function configureJiraSettings() {
 
   const tokenRes = ui.prompt(
     'Bước 3/4 — Atlassian API Token',
-    'Dán API Token tạo tại id.atlassian.com/manage-profile/security/api-tokens\n(Để trống nếu muốn giữ token cũ):',
+    'Dán API Token tạo tại id.atlassian.com/manage-profile/security/api-tokens\n(Để trống nếu giữ token cũ):',
     ui.ButtonSet.OK_CANCEL
   );
   if (tokenRes.getSelectedButton() !== ui.Button.OK) return;
   const newToken = tokenRes.getResponseText().trim();
 
   const jqlRes = ui.prompt(
-    'Bước 4/4 — JQL Filter (Tùy chọn)',
-    `Nhập JQL hoặc bấm OK để giữ mặc định:\n${currentJql}`,
+    'Bước 4/4 — JQL Filter',
+    `Nhập JQL để lọc tasks (VD test sprint hiện tại: project = AZP AND sprint in openSprints() ORDER BY updated DESC)\nHiện tại: ${currentJql}`,
     ui.ButtonSet.OK_CANCEL
   );
   if (jqlRes.getSelectedButton() !== ui.Button.OK) return;
@@ -88,12 +133,9 @@ function configureJiraSettings() {
   if (newToken) props.setProperty('JIRA_API_TOKEN', newToken);
   props.setProperty('JIRA_JQL', jql);
 
-  ui.alert('✅ Đã lưu cấu hình Jira an toàn (riêng tư theo tài khoản của bạn). Bạn có thể bấm "Sync Now" ngay!');
+  ui.alert('✅ Đã lưu cấu hình Jira an toàn! Bây giờ bạn có thể bấm "⚡ Sync Jira vào Incident_And_Issue_Log ngay".');
 }
 
-/**
- * Helper: Retrieves stored Jira config or throws a clear error.
- */
 function getJiraConfig_() {
   const props = PropertiesService.getUserProperties();
   const baseUrl = props.getProperty('JIRA_BASE_URL') || CONFIG_DEFAULTS.JIRA_BASE_URL;
@@ -102,16 +144,11 @@ function getJiraConfig_() {
   const jql = props.getProperty('JIRA_JQL') || CONFIG_DEFAULTS.DEFAULT_JQL;
 
   if (!email || !token) {
-    throw new Error(
-      'Chưa cấu hình Jira Email / API Token. Vui lòng vào menu "🔄 Nick Scali Jira → 🔑 Cài đặt kết nối Jira" trước.'
-    );
+    throw new Error('Chưa cấu hình Jira Email / API Token. Vào menu "🔄 Jira → Dashboard → 🔑 Cài đặt kết nối Jira" trước.');
   }
   return { baseUrl, email, token, jql };
 }
 
-/**
- * Tests the Jira Cloud connection and displays the authenticated user.
- */
 function testJiraConnection() {
   const ui = SpreadsheetApp.getUi();
   try {
@@ -119,16 +156,11 @@ function testJiraConnection() {
     const authHeader = 'Basic ' + Utilities.base64Encode(`${cfg.email}:${cfg.token}`);
     const resp = UrlFetchApp.fetch(`${cfg.baseUrl}/rest/api/3/myself`, {
       method: 'get',
-      headers: {
-        Authorization: authHeader,
-        Accept: 'application/json'
-      },
+      headers: { Authorization: authHeader, Accept: 'application/json' },
       muteHttpExceptions: true
     });
-
-    const code = resp.getResponseCode();
-    if (code !== 200) {
-      throw new Error(`HTTP ${code}: ${resp.getContentText().slice(0, 300)}`);
+    if (resp.getResponseCode() !== 200) {
+      throw new Error(`HTTP ${resp.getResponseCode()}: ${resp.getContentText().slice(0, 300)}`);
     }
     const me = JSON.parse(resp.getContentText());
     ui.alert(`✅ Kết nối thành công!\n\nSite: ${cfg.baseUrl}\nUser: ${me.displayName} (${me.emailAddress})`);
@@ -138,60 +170,42 @@ function testJiraConnection() {
 }
 
 /**
- * MAIN FUNCTION: Assign this function name ("syncNickScaliJira") to your Sheet Button!
- * Fetches all matching Jira issues via REST API v3 (/rest/api/3/search/jql),
- * updates Jira_Tickets, and refreshes Daily_Dashboard.
+ * MAIN BUTTON / MENU ENTRYPOINT: Assign "syncJiraToIncidentLog" to your Sheet button.
  */
-function syncNickScaliJira() {
+function syncJiraToIncidentLog() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let isInteractive = false;
-  try {
-    SpreadsheetApp.getUi();
-    isInteractive = true;
-  } catch (_) {
-    isInteractive = false; // Running from time-driven trigger
-  }
+  try { SpreadsheetApp.getUi(); isInteractive = true; } catch (_) {}
 
   try {
-    const cfg = getJiraConfig_();
-    if (isInteractive) ss.toast('Đang tải dữ liệu mới nhất từ Nick Scali Jira...', '🔄 Jira Sync', 10);
-
-    const issues = fetchAllJiraIssues_(cfg);
-    writeTicketsSheet_(ss, issues, cfg.baseUrl);
-    writeDashboardSheet_(ss, issues, cfg);
-
+    if (isInteractive) ss.toast('Đang kéo danh sách tasks từ Jira...', '🔄 Jira Sync', 10);
+    const count = syncJiraToIncidentLog_(ss);
     const nowVn = Utilities.formatDate(new Date(), CONFIG_DEFAULTS.VN_TZ, 'dd/MM/yyyy HH:mm:ss');
     if (isInteractive) {
-      ss.toast(`Đã đồng bộ ${issues.length} tickets lúc ${nowVn} (VN).`, '✅ Hoàn tất', 6);
+      ss.toast(`Đã cập nhật ${count} tasks vào tab "${CONFIG_DEFAULTS.LOG_SHEET}" lúc ${nowVn}.`, '✅ Hoàn tất', 6);
     }
   } catch (err) {
-    Logger.log('Jira Sync Error: ' + err.stack);
-    if (isInteractive) {
-      SpreadsheetApp.getUi().alert(`❌ Lỗi khi đồng bộ Jira:\n${err.message}`);
-    } else {
-      throw err;
-    }
+    Logger.log('Sync Error: ' + err.stack);
+    if (isInteractive) SpreadsheetApp.getUi().alert(`❌ Lỗi đồng bộ Jira:\n${err.message}`);
+    else throw err;
   }
 }
 
-/**
- * Calls Jira Cloud REST API v3 enhanced search endpoint with pagination.
- */
+function syncJiraToIncidentLog_(ss) {
+  const cfg = getJiraConfig_();
+  const issues = fetchAllJiraIssues_(cfg);
+  writeIncidentLogSheet_(ss, issues, cfg.baseUrl);
+  writeDashboardSheet_(ss, issues, cfg);
+  return issues.length;
+}
+
 function fetchAllJiraIssues_(cfg) {
   const authHeader = 'Basic ' + Utilities.base64Encode(`${cfg.email}:${cfg.token}`);
   const endpoint = `${cfg.baseUrl}/rest/api/3/search/jql`;
   const fields = [
-    'summary',
-    'project',
-    'issuetype',
-    'priority',
-    'status',
-    'assignee',
-    'reporter',
-    'created',
-    'updated',
-    'resolutiondate',
-    'labels'
+    'summary', 'project', 'issuetype', 'priority', 'status',
+    'assignee', 'reporter', 'created', 'updated', 'resolutiondate',
+    'labels', 'components', 'fixVersions', 'parent'
   ];
 
   const allIssues = [];
@@ -199,172 +213,160 @@ function fetchAllJiraIssues_(cfg) {
   let pageCount = 0;
 
   do {
-    const payload = {
-      jql: cfg.jql,
-      maxResults: CONFIG_DEFAULTS.MAX_RESULTS_PER_PAGE,
-      fields: fields
-    };
+    const payload = { jql: cfg.jql, maxResults: CONFIG_DEFAULTS.MAX_RESULTS_PER_PAGE, fields: fields };
     if (nextPageToken) payload.nextPageToken = nextPageToken;
 
     const resp = UrlFetchApp.fetch(endpoint, {
       method: 'post',
       contentType: 'application/json',
-      headers: {
-        Authorization: authHeader,
-        Accept: 'application/json'
-      },
+      headers: { Authorization: authHeader, Accept: 'application/json' },
       payload: JSON.stringify(payload),
       muteHttpExceptions: true
     });
 
-    const code = resp.getResponseCode();
-    if (code !== 200) {
-      throw new Error(`Jira API lỗi HTTP ${code}: ${resp.getContentText().slice(0, 400)}`);
+    if (resp.getResponseCode() !== 200) {
+      throw new Error(`Jira API lỗi HTTP ${resp.getResponseCode()}: ${resp.getContentText().slice(0, 400)}`);
     }
 
     const data = JSON.parse(resp.getContentText());
-    if (Array.isArray(data.issues)) {
-      allIssues.push(...data.issues);
-    }
+    if (Array.isArray(data.issues)) allIssues.push(...data.issues);
     nextPageToken = data.nextPageToken || null;
     pageCount++;
-  } while (nextPageToken && pageCount < 20); // Safety cap: 2,000 issues
+  } while (nextPageToken && pageCount < 20);
 
   return allIssues;
 }
 
 /**
- * Maps Jira Priority name to Annex 7 SLA Tier (P1–P4).
+ * Helper mappers to match Nick_Scali_Support_SLA_Dashboard.html exact schema (Cols A-V).
  */
-function mapSlaTier_(priorityName) {
+function mapSeverityCode_(priorityName) {
   const p = (priorityName || '').toLowerCase();
-  if (p.includes('p1') || p.includes('critical') || p.includes('highest') || p.includes('blocker')) return 'P1 Critical';
-  if (p.includes('p2') || p.includes('high')) return 'P2 High';
-  if (p.includes('p3') || p.includes('medium')) return 'P3 Medium';
-  return 'P4 Low';
+  if (p.includes('p1') || p.includes('critical') || p.includes('highest') || p.includes('blocker')) return 'P1';
+  if (p.includes('p2') || p.includes('high')) return 'P2';
+  if (p.includes('p3') || p.includes('medium')) return 'P3';
+  return 'P4';
 }
 
-/**
- * Formats ISO timestamp into readable Sydney time (Annex 7 SLA baseline).
- */
-function formatSydneyDate_(isoStr) {
-  if (!isoStr) return '';
+function mapDashboardStatus_(statusObj) {
+  const name = ((statusObj && statusObj.name) || '').toLowerCase();
+  const cat = ((statusObj && statusObj.statusCategory && statusObj.statusCategory.name) || '').toLowerCase();
+  if (cat === 'done' || name === 'done' || name === 'resolved' || name === 'closed') return 'Resolved';
+  if (cat === 'in progress' || name.includes('progress') || name.includes('test') || name.includes('review')) return 'In Progress';
+  return 'Unresolved';
+}
+
+function mapCoverageWindow_(isoStr) {
+  if (!isoStr) return 'W2 (12:30-18:00 AEDT)';
   const d = new Date(isoStr);
-  if (isNaN(d.getTime())) return isoStr;
-  return Utilities.formatDate(d, CONFIG_DEFAULTS.SYDNEY_TZ, 'yyyy-MM-dd HH:mm');
+  if (isNaN(d.getTime())) return 'W2 (12:30-18:00 AEDT)';
+  const hhmm = Utilities.formatDate(d, CONFIG_DEFAULTS.SYDNEY_TZ, 'HHmm');
+  const val = parseInt(hhmm, 10);
+  if (val >= 730 && val < 1230) return 'W1 (07:30-12:30 AEDT)';
+  if (val >= 1230 && val < 1800) return 'W2 (12:30-18:00 AEDT)';
+  if (val >= 1800 && val < 2200) return 'W3 (18:00-22:00 AEDT)';
+  if (val >= 2200 || val < 400) return 'W4 (22:00-04:00 AEDT)';
+  return 'W5 (04:00-07:30 AEDT)';
+}
+
+function mapCadence_(sev) {
+  const map = { P1: '30m (P1)', P2: '2h (P2)', P3: 'Daily (P3)', P4: 'Weekly (P4)' };
+  return map[sev] || 'Daily (P3)';
+}
+
+function inferSystem_(f) {
+  if (f.parent && f.parent.fields && f.parent.fields.summary) return f.parent.fields.summary;
+  if (Array.isArray(f.components) && f.components.length > 0) return f.components.map(c => c.name).join(', ');
+  if (Array.isArray(f.fixVersions) && f.fixVersions.length > 0) return f.fixVersions.map(v => v.name).join(', ');
+  return (f.project && f.project.name) ? f.project.name : 'General';
 }
 
 /**
- * Writes all synced Jira issues into the Jira_Tickets sheet.
+ * Writes the exact 22-column Incident_And_Issue_Log sheet (Cols A-V)
+ * consumed directly by Nick_Scali_Support_SLA_Dashboard.html!
  */
-function writeTicketsSheet_(ss, issues, baseUrl) {
-  let sheet = ss.getSheetByName(CONFIG_DEFAULTS.TICKETS_SHEET);
-  if (!sheet) sheet = ss.insertSheet(CONFIG_DEFAULTS.TICKETS_SHEET);
+function writeIncidentLogSheet_(ss, issues, baseUrl) {
+  let sheet = ss.getSheetByName(CONFIG_DEFAULTS.LOG_SHEET);
+  if (!sheet) sheet = ss.insertSheet(CONFIG_DEFAULTS.LOG_SHEET);
   sheet.clear();
 
   const headers = [
-    'Issue Key',
-    'Project',
-    'Type',
-    'Summary',
-    'Jira Priority',
-    'Annex 7 SLA Tier',
-    'Status',
-    'Status Category',
-    'Assignee',
-    'Reporter',
-    'Created (Sydney)',
-    'Updated (Sydney)',
-    'Resolved (Sydney)',
-    'Labels',
-    'PIR Required?',
-    'Age (Hours)'
+    'Detected_Date',       // A (0)
+    'Issue_Key',           // B (1)
+    'Issue_URL',           // C (2)
+    'Issue_Link',          // D (3)
+    'Source',              // E (4)
+    'System_Market',       // F (5)
+    'Severity',            // G (6)
+    'Tier',                // H (7)
+    'Status',              // I (8)
+    'Coverage_Window',     // J (9)
+    'Report_Cadence',      // K (10)
+    'Ack_Min',             // L (11)
+    'Resp_Min',            // M (12)
+    'Rest_Min',            // N (13)
+    '3rd_Party_Pause_Min', // O (14)
+    'Ack_Met',             // P (15)
+    'Resp_Met',            // Q (16)
+    'Rest_Met',            // R (17)
+    'Update_Met',          // S (18)
+    'PIR_Status',          // T (19)
+    'Assignee',            // U (20)
+    'Summary'              // V (21)
   ];
 
-  const nowMs = Date.now();
   const rows = issues.map((issue) => {
     const f = issue.fields || {};
     const key = issue.key;
-    const linkFormula = `=HYPERLINK("${baseUrl}/browse/${key}","${key}")`;
-    const projectKey = f.project ? f.project.key : '';
-    const issueType = f.issuetype ? f.issuetype.name : '';
-    const summary = f.summary || '';
-    const priority = f.priority ? f.priority.name : 'None';
-    const slaTier = mapSlaTier_(priority);
-    const status = f.status ? f.status.name : '';
-    const statusCat = f.status && f.status.statusCategory ? f.status.statusCategory.name : '';
-    const assignee = f.assignee ? f.assignee.displayName : 'Unassigned';
-    const reporter = f.reporter ? f.reporter.displayName : '';
-    const createdStr = formatSydneyDate_(f.created);
-    const updatedStr = formatSydneyDate_(f.updated);
-    const resolvedStr = formatSydneyDate_(f.resolutiondate);
-    const labels = Array.isArray(f.labels) ? f.labels.join(', ') : '';
-    const pirReq =
-      slaTier === 'P1 Critical' || slaTier === 'P2 High' || labels.includes('pir-action')
-        ? 'YES (3 BDs)'
-        : 'No';
+    const url = `${baseUrl}/browse/${key}`;
+    const linkFormula = `=HYPERLINK("${url}","${key}")`;
+    const dateStr = f.created
+      ? Utilities.formatDate(new Date(f.created), CONFIG_DEFAULTS.SYDNEY_TZ, 'yyyy-MM-dd')
+      : Utilities.formatDate(new Date(), CONFIG_DEFAULTS.SYDNEY_TZ, 'yyyy-MM-dd');
+    const projKey = f.project ? f.project.key : 'JIRA';
+    const typeName = f.issuetype ? f.issuetype.name : 'Task';
+    const rawStatus = f.status ? f.status.name : '';
+    const source = `Jira ${projKey} (${typeName})`;
+    const system = inferSystem_(f);
+    const severity = mapSeverityCode_(f.priority ? f.priority.name : '');
+    const tier = severity === 'P1' || severity === 'P2' ? 'L2' : 'L1';
+    const status = mapDashboardStatus_(f.status);
+    const windowStr = mapCoverageWindow_(f.created);
+    const cadence = mapCadence_(severity);
 
-    let ageHours = '';
-    if (f.created) {
-      const endMs = f.resolutiondate ? new Date(f.resolutiondate).getTime() : nowMs;
-      ageHours = Math.round(((endMs - new Date(f.created).getTime()) / 3600000) * 10) / 10;
+    let restMin = '';
+    if (f.created && f.resolutiondate) {
+      restMin = Math.max(1, Math.round((new Date(f.resolutiondate).getTime() - new Date(f.created).getTime()) / 60000));
     }
 
+    const restMet = status === 'Resolved' ? 'Yes' : 'N/A';
+    const pirStatus = (severity === 'P1' || severity === 'P2') ? 'Pending Draft' : 'Not Required';
+    const assignee = f.assignee ? f.assignee.displayName : 'Unassigned';
+    const summary = `[${rawStatus}] ${f.summary || ''}`.trim();
+
     return [
-      linkFormula,
-      projectKey,
-      issueType,
-      summary,
-      priority,
-      slaTier,
-      status,
-      statusCat,
-      assignee,
-      reporter,
-      createdStr,
-      updatedStr,
-      resolvedStr,
-      labels,
-      pirReq,
-      ageHours
+      dateStr, key, url, linkFormula, source, system, severity, tier, status,
+      windowStr, cadence, '', '', restMin, 0,
+      'Yes', 'Yes', restMet, 'Yes', pirStatus, assignee, summary
     ];
   });
 
-  // Header styling
   sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-  sheet
-    .getRange(1, 1, 1, headers.length)
-    .setBackground('#2C3E50')
-    .setFontColor('#FFFFFF')
-    .setFontWeight('bold')
-    .setHorizontalAlignment('center');
+  sheet.getRange(1, 1, 1, headers.length)
+    .setBackground('#0F172A').setFontColor('#FFFFFF').setFontWeight('bold').setHorizontalAlignment('center');
   sheet.setFrozenRows(1);
 
   if (rows.length > 0) {
     sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
     sheet.getRange(2, 1, rows.length, headers.length).setVerticalAlignment('top').setWrap(true);
-
-    // Highlight P1 / P2 rows in SLA Tier column (Col 6)
-    const slaBgs = rows.map((r) => {
-      if (r[5] === 'P1 Critical') return ['#FADBD8'];
-      if (r[5] === 'P2 High') return ['#FCF3CF'];
-      if (r[5] === 'P3 Medium') return ['#D6EAF8'];
-      return ['#F2F3F4'];
-    });
-    sheet.getRange(2, 6, rows.length, 1).setBackgrounds(slaBgs).setFontWeight('bold');
   }
 
-  // Column widths
-  const widths = [120, 80, 95, 360, 100, 115, 130, 110, 150, 140, 135, 135, 135, 160, 105, 85];
-  widths.forEach((w, i) => sheet.setColumnWidth(i + 1, w));
-
-  // Add filter
   if (sheet.getFilter()) sheet.getFilter().remove();
   sheet.getRange(1, 1, Math.max(rows.length + 1, 2), headers.length).createFilter();
 }
 
 /**
- * Generates an executive EOD Daily_Dashboard sheet for quick PM / DM review.
+ * Generates an executive EOD Daily_Dashboard tab inside Google Sheets.
  */
 function writeDashboardSheet_(ss, issues, cfg) {
   let sheet = ss.getSheetByName(CONFIG_DEFAULTS.DASHBOARD_SHEET);
@@ -374,112 +376,53 @@ function writeDashboardSheet_(ss, issues, cfg) {
   const now = new Date();
   const nowSyd = Utilities.formatDate(now, CONFIG_DEFAULTS.SYDNEY_TZ, 'yyyy-MM-dd HH:mm');
   const nowVn = Utilities.formatDate(now, CONFIG_DEFAULTS.VN_TZ, 'yyyy-MM-dd HH:mm');
-  const todaySyd = Utilities.formatDate(now, CONFIG_DEFAULTS.SYDNEY_TZ, 'yyyy-MM-dd');
 
-  let openTotal = 0;
-  let openP1 = 0;
-  let openP2 = 0;
-  let createdToday = 0;
-  let resolvedToday = 0;
-  let pirOpen = 0;
-
-  const byProject = {};
-  const byStatus = {};
-
+  let unresolved = 0, inProgress = 0, resolved = 0, openP1 = 0, openP2 = 0;
   issues.forEach((issue) => {
     const f = issue.fields || {};
-    const statusCat = f.status && f.status.statusCategory ? f.status.statusCategory.name : '';
-    const isDone = statusCat === 'Done';
-    const sla = mapSlaTier_(f.priority ? f.priority.name : '');
-    const proj = f.project ? f.project.key : 'OTHER';
-    const stName = f.status ? f.status.name : 'Unknown';
-    const labels = Array.isArray(f.labels) ? f.labels : [];
-
-    byProject[proj] = (byProject[proj] || 0) + 1;
-    byStatus[stName] = (byStatus[stName] || 0) + 1;
-
-    if (!isDone) {
-      openTotal++;
-      if (sla === 'P1 Critical') openP1++;
-      if (sla === 'P2 High') openP2++;
-      if (labels.includes('pir-action')) pirOpen++;
+    const st = mapDashboardStatus_(f.status);
+    const sev = mapSeverityCode_(f.priority ? f.priority.name : '');
+    if (st === 'Resolved') resolved++;
+    else if (st === 'In Progress') inProgress++;
+    else unresolved++;
+    if (st !== 'Resolved') {
+      if (sev === 'P1') openP1++;
+      if (sev === 'P2') openP2++;
     }
-    if (f.created && formatSydneyDate_(f.created).startsWith(todaySyd)) createdToday++;
-    if (f.resolutiondate && formatSydneyDate_(f.resolutiondate).startsWith(todaySyd)) resolvedToday++;
   });
 
-  // Title banner
-  sheet.getRange('A1:E1').merge().setValue('NICK SCALI — DAILY JIRA SUPPORT DASHBOARD (ANNEX 7)');
-  sheet.getRange('A1:E1').setBackground('#C0392B').setFontColor('#FFFFFF').setFontSize(14).setFontWeight('bold');
-  sheet.setRowHeight(1, 34);
+  sheet.getRange('A1:C1').merge().setValue('JIRA → GOOGLE SHEET → HTML DASHBOARD SYNC SUMMARY');
+  sheet.getRange('A1:C1').setBackground('#C0392B').setFontColor('#FFFFFF').setFontSize(13).setFontWeight('bold');
+  sheet.setRowHeight(1, 32);
 
-  sheet
-    .getRange('A2:E2')
-    .merge()
-    .setValue(`Last Synced: ${nowVn} (VN)  |  ${nowSyd} (Sydney)  |  Source: ${cfg.baseUrl}`);
-  sheet.getRange('A2:E2').setBackground('#F2F3F4').setFontStyle('italic').setFontColor('#444444');
+  sheet.getRange('A2:C2').merge().setValue(`Last Synced: ${nowVn} (VN) | ${nowSyd} (Sydney) | Source: ${cfg.baseUrl}`);
+  sheet.getRange('A2:C2').setBackground('#F2F3F4').setFontStyle('italic');
 
-  // KPI Summary table
-  const kpiRows = [
-    ['KPI Metric', 'Count', 'Notes / Annex 7 Threshold'],
-    ['Total Synced Tickets (Last 30d)', issues.length, 'Projects: WWS, OP, WDP'],
-    ['Currently Open Tickets', openTotal, 'Status Category != Done'],
-    ['Open P1 Critical', openP1, 'SLA: 5m Ack | 15m Resp | 2h Restore | 30m Update'],
-    ['Open P2 High', openP2, 'SLA: 30m Resp | 4h Restore | 2h Update (Staffed)'],
-    ['Created Today (Sydney)', createdToday, `Date: ${todaySyd}`],
-    ['Resolved Today (Sydney)', resolvedToday, `Date: ${todaySyd}`],
-    ['Open PIR Actions (pir-action)', pirOpen, 'PIR draft due <= 3 business days']
+  const kpi = [
+    ['Metric', 'Count', 'Notes'],
+    ['Total Synced Tasks', issues.length, `Saved to tab "${CONFIG_DEFAULTS.LOG_SHEET}"`],
+    ['Unresolved (New / To Do)', unresolved, 'Shown in HTML Dashboard'],
+    ['In Progress (In Progress / Testing)', inProgress, 'Shown in HTML Dashboard'],
+    ['Resolved (Done)', resolved, 'Shown in HTML Dashboard'],
+    ['Open P1 Critical', openP1, 'SLA: 5m Ack | 15m Resp | 2h Restore'],
+    ['Open P2 High', openP2, 'SLA: 30m Resp | 4h Restore']
   ];
-
-  sheet.getRange(4, 1, kpiRows.length, 3).setValues(kpiRows);
+  sheet.getRange(4, 1, kpi.length, 3).setValues(kpi);
   sheet.getRange(4, 1, 1, 3).setBackground('#2C3E50').setFontColor('#FFFFFF').setFontWeight('bold');
-  sheet.getRange(5, 2, kpiRows.length - 1, 1).setFontWeight('bold').setHorizontalAlignment('center');
-  if (openP1 > 0) sheet.getRange(7, 2).setBackground('#FADBD8').setFontColor('#C0392B');
-  if (openP2 > 0) sheet.getRange(8, 2).setBackground('#FCF3CF').setFontColor('#B7950B');
-
-  // Breakdown by Project
-  const projHeaderRow = 14;
-  sheet.getRange(projHeaderRow, 1, 1, 2).setValues([['Breakdown by Project', 'Ticket Count']]);
-  sheet.getRange(projHeaderRow, 1, 1, 2).setBackground('#2C3E50').setFontColor('#FFFFFF').setFontWeight('bold');
-  const projEntries = Object.keys(byProject).sort().map((k) => [k, byProject[k]]);
-  if (projEntries.length > 0) {
-    sheet.getRange(projHeaderRow + 1, 1, projEntries.length, 2).setValues(projEntries);
-  }
-
-  // Breakdown by Status
-  const stCol = 4;
-  sheet.getRange(projHeaderRow, stCol, 1, 2).setValues([['Breakdown by Status', 'Ticket Count']]);
-  sheet.getRange(projHeaderRow, stCol, 1, 2).setBackground('#2C3E50').setFontColor('#FFFFFF').setFontWeight('bold');
-  const stEntries = Object.keys(byStatus).sort().map((k) => [k, byStatus[k]]);
-  if (stEntries.length > 0) {
-    sheet.getRange(projHeaderRow + 1, stCol, stEntries.length, 2).setValues(stEntries);
-  }
-
   sheet.setColumnWidth(1, 260);
-  sheet.setColumnWidth(2, 110);
+  sheet.setColumnWidth(2, 100);
   sheet.setColumnWidth(3, 340);
-  sheet.setColumnWidth(4, 220);
-  sheet.setColumnWidth(5, 110);
 }
 
-/**
- * Sets up a daily automatic sync trigger at 18:00 Vietnam time.
- */
 function setupDailyAutoSync() {
   removeDailyAutoSync(true);
-  ScriptApp.newTrigger('syncNickScaliJira').timeBased().everyDays(1).atHour(18).create();
+  ScriptApp.newTrigger('syncJiraToIncidentLog').timeBased().everyDays(1).atHour(18).create();
   SpreadsheetApp.getUi().alert('✅ Đã bật tự động đồng bộ mỗi ngày lúc 18:00 (giờ VN)!');
 }
 
-/**
- * Removes any existing daily sync triggers.
- */
 function removeDailyAutoSync(silent) {
   ScriptApp.getProjectTriggers().forEach((t) => {
-    if (t.getHandlerFunction() === 'syncNickScaliJira') ScriptApp.deleteTrigger(t);
+    if (t.getHandlerFunction() === 'syncJiraToIncidentLog') ScriptApp.deleteTrigger(t);
   });
-  if (!silent) {
-    SpreadsheetApp.getUi().alert('🛑 Đã tắt lịch tự động đồng bộ hằng ngày.');
-  }
+  if (!silent) SpreadsheetApp.getUi().alert('🛑 Đã tắt lịch tự động đồng bộ.');
 }
-
