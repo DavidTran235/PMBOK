@@ -46,6 +46,7 @@ function onOpen() {
  * - GET <webAppUrl>?action=sync  : Pulls fresh Jira tasks -> updates Sheet -> returns JSON
  */
 function doGet(e) {
+  const callback = (e && e.parameter && e.parameter.callback) ? String(e.parameter.callback).trim() : '';
   try {
     const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action).toLowerCase() : 'read';
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -56,7 +57,7 @@ function doGet(e) {
 
     const sheet = ss.getSheetByName(CONFIG_DEFAULTS.LOG_SHEET);
     if (!sheet) {
-      return jsonResponse_({ ok: false, error: `Không tìm thấy tab "${CONFIG_DEFAULTS.LOG_SHEET}". Hãy chạy Sync Jira trước.` });
+      return jsonResponse_({ ok: false, error: `Không tìm thấy tab "${CONFIG_DEFAULTS.LOG_SHEET}". Hãy chạy Sync Jira trước.` }, callback);
     }
 
     const lastRow = sheet.getLastRow();
@@ -73,14 +74,18 @@ function doGet(e) {
       jiraBaseUrl: `${baseUrl.replace(/\/+$/, '')}/browse/`,
       count: values.length,
       rows: values
-    });
+    }, callback);
   } catch (err) {
-    return jsonResponse_({ ok: false, error: err.message });
+    return jsonResponse_({ ok: false, error: err.message }, callback);
   }
 }
 
-function jsonResponse_(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+function jsonResponse_(obj, callback) {
+  const json = JSON.stringify(obj);
+  if (callback && /^[a-zA-Z0-9_.$]+$/.test(callback)) {
+    return ContentService.createTextOutput(`${callback}(${json});`).setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
 }
 
 /**
@@ -241,10 +246,15 @@ function fetchAllJiraIssues_(cfg) {
  * Helper mappers to match Nick_Scali_Support_SLA_Dashboard.html exact schema (Cols A-V).
  */
 function mapSeverityCode_(priorityName) {
-  const p = (priorityName || '').toLowerCase();
-  if (p.includes('p1') || p.includes('critical') || p.includes('highest') || p.includes('blocker')) return 'P1';
-  if (p.includes('p2') || p.includes('high')) return 'P2';
-  if (p.includes('p3') || p.includes('medium')) return 'P3';
+  const p = String(priorityName || '').toLowerCase().trim();
+  if (/\bp1\b/.test(p)) return 'P1';
+  if (/\bp2\b/.test(p)) return 'P2';
+  if (/\bp3\b/.test(p)) return 'P3';
+  if (/\bp4\b/.test(p)) return 'P4';
+  if (p.includes('critical') || p.includes('highest') || p.includes('high') || p.includes('blocker')) return 'P1';
+  if (p.includes('medium')) return 'P2';
+  if (p.includes('lowest')) return 'P4';
+  if (p.includes('low')) return 'P3';
   return 'P4';
 }
 

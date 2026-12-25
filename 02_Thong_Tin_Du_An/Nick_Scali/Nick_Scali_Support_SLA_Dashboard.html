@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,6 +8,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <style>
     :root {
+      color-scheme: dark;
       --bg: #0f172a;
       --bg-elevated: #1e293b;
       --bg-card: #162033;
@@ -27,17 +29,50 @@
       --radius: 10px;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.45;
       min-height: 100vh;
+      scrollbar-gutter: stable;
     }
 
-    a { color: var(--accent); text-decoration: none; }
-    a:hover { text-decoration: underline; }
+    :where(button, a, select, input, textarea):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
 
     /* Header */
     .topbar {
@@ -54,7 +89,13 @@
       gap: 14px;
       flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
     .brand-badge {
       background: linear-gradient(135deg, #0284c7, #6366f1);
       color: #fff;
@@ -65,12 +106,28 @@
       letter-spacing: 0.6px;
       text-transform: uppercase;
     }
-    .brand h1 { font-size: 16px; font-weight: 700; }
-    .brand .sub { font-size: 12px; color: var(--muted); }
 
-    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .brand h1 {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .brand .sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .btn {
-      display: inline-flex; align-items: center; gap: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       background: var(--bg-elevated);
       color: var(--text);
       border: 1px solid var(--border);
@@ -81,74 +138,197 @@
       cursor: pointer;
       transition: all 0.15s ease;
     }
-    .btn:hover { background: var(--bg-hover); border-color: #475569; text-decoration: none; }
-    .btn-primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
-    .btn-primary:hover { background: #0369a1; }
-    .btn-success { background: #059669; border-color: #10b981; color: #fff; }
-    .btn-success:hover { background: #047857; }
-    .btn-sm { padding: 4px 9px; font-size: 11px; }
+
+    .btn:hover {
+      background: var(--bg-hover);
+      border-color: #475569;
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background: #0284c7;
+      border-color: #0ea5e9;
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: #0369a1;
+    }
+
+    .btn-success {
+      background: #059669;
+      border-color: #10b981;
+      color: #fff;
+    }
+
+    .btn-success:hover {
+      background: #047857;
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 11px;
+    }
 
     .sync-pill {
-      font-size: 11px; font-weight: 600; padding: 4px 10px;
-      border-radius: 999px; border: 1px solid var(--border);
-      background: var(--bg-card); color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--muted);
     }
-    .sync-pill.live { color: var(--green); border-color: rgba(16, 185, 129, 0.45); background: var(--green-soft); }
-    .sync-pill.local { color: var(--amber); border-color: rgba(245, 158, 11, 0.45); background: var(--amber-soft); }
+
+    .sync-pill.live {
+      color: var(--green);
+      border-color: rgba(16, 185, 129, 0.45);
+      background: var(--green-soft);
+    }
+
+    .sync-pill.local {
+      color: var(--amber);
+      border-color: rgba(245, 158, 11, 0.45);
+      background: var(--amber-soft);
+    }
 
     /* Main Container */
-    .container { max-width: 1480px; margin: 0 auto; padding: 20px 24px 48px; }
+    .container {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
 
     /* Cadence Bar */
     .cadence-bar {
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 12px; flex-wrap: wrap;
-      background: var(--bg-card); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 12px 16px; margin-bottom: 18px;
-    }
-    .cadence-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-    .cadence-tab {
-      background: var(--bg-elevated); color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--bg-card);
       border: 1px solid var(--border);
-      padding: 8px 14px; border-radius: 8px;
-      cursor: pointer; font-size: 12px; font-weight: 600;
-      display: flex; align-items: center; gap: 8px; transition: all 0.15s;
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 18px;
     }
-    .cadence-tab:hover { color: var(--text); background: var(--bg-hover); }
+
+    .cadence-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .cadence-tab {
+      background: var(--bg-elevated);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.15s;
+    }
+
+    .cadence-tab:hover {
+      color: var(--text);
+      background: var(--bg-hover);
+    }
+
     .cadence-tab.active {
-      background: var(--accent-soft); color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
       border-color: rgba(56, 189, 248, 0.5);
     }
+
     .cadence-tag {
-      font-size: 10px; padding: 2px 6px; border-radius: 4px;
-      background: rgba(255,255,255,0.07); font-weight: 700;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.07);
+      font-weight: 700;
     }
-    .cadence-meta { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+
+    .cadence-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+
     .countdown-chip {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      color: var(--accent); background: var(--accent-soft);
-      padding: 4px 9px; border-radius: 6px; font-weight: 700; font-size: 12px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 12px;
     }
 
     /* KPI Grid */
     .kpi-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
-      gap: 14px; margin-bottom: 18px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
     }
+
     .kpi-card {
-      background: var(--bg-card); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 14px 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
     }
-    .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
-    .kpi-value { font-size: 26px; font-weight: 800; margin: 4px 0; }
-    .kpi-sub { font-size: 11px; color: var(--muted); }
+
+    .kpi-label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 800;
+      margin: 4px 0;
+    }
+
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
     .kpi-rag {
-      display: inline-block; font-size: 10px; font-weight: 700;
-      padding: 2px 7px; border-radius: 999px; margin-left: 6px;
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-left: 6px;
     }
-    .rag-green { background: var(--green-soft); color: var(--green); }
-    .rag-amber { background: var(--amber-soft); color: var(--amber); }
-    .rag-red { background: var(--red-soft); color: var(--red); }
+
+    .rag-green {
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    .rag-amber {
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+
+    .rag-red {
+      background: var(--red-soft);
+      color: var(--red);
+    }
 
     /* Cadence Brief Banner */
     .cadence-brief {
@@ -157,176 +337,727 @@
       border-radius: var(--radius);
       padding: 14px 18px;
       margin-bottom: 18px;
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 14px; flex-wrap: wrap;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
     }
-    .cadence-brief h2 { font-size: 14px; font-weight: 700; margin-bottom: 3px; }
-    .cadence-brief p { font-size: 12px; color: var(--muted); }
+
+    .cadence-brief h2 {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .cadence-brief p {
+      font-size: 12px;
+      color: var(--muted);
+    }
 
     /* Charts Grid */
     .charts-grid {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px; margin-bottom: 20px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
     }
-    @media (max-width: 1024px) { .charts-grid { grid-template-columns: 1fr; } }
+
+    @media (max-width: 1024px) {
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
     .chart-card {
-      background: var(--bg-card); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
     }
+
     .chart-header {
-      display: flex; justify-content: space-between; align-items: flex-start;
-      margin-bottom: 12px; gap: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 12px;
+      gap: 10px;
     }
-    .chart-title { font-size: 13px; font-weight: 700; }
-    .chart-subtitle { font-size: 11px; color: var(--muted); }
-    .chart-wrap { position: relative; height: 250px; }
+
+    .chart-title {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .chart-subtitle {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 250px;
+    }
+
+    .chart-wrap canvas,
+    .spark-wrap canvas {
+      display: block;
+    }
+
+    .embedded-chart-img {
+      display: block;
+      inline-size: 100%;
+      block-size: 100%;
+      object-fit: contain;
+      border-radius: 6px;
+      background: var(--bg-card);
+    }
+
+    .chart-dl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-elevated);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 5px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .chart-dl-btn:hover {
+      color: var(--text);
+      background: var(--bg-hover);
+      border-color: var(--accent);
+    }
+
+    .brand-logo-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-emblem {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      border-radius: 7px;
+      display: block;
+    }
+
+    .brand-logo-img {
+      max-height: 30px;
+      max-width: 120px;
+      object-fit: contain;
+      border-radius: 6px;
+    }
+
+    .brand-logo-img:not([hidden]) {
+      display: block;
+    }
+
+    .logo-preview-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      min-height: 44px;
+    }
+
+    /* Multi-Horizon Line Trend Strip (Daily / Weekly / Monthly) */
+    .trend-section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .trend-section-title {
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .trend-section-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .trend-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 1080px) {
+      .trend-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .trend-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.15s ease;
+    }
+
+    .trend-card.active-horizon {
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.18);
+    }
+
+    .trend-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .trend-horizon-btn {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0;
+      text-align: left;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .trend-horizon-btn:hover {
+      color: var(--accent);
+    }
+
+    .trend-horizon-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--bg-elevated);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .trend-delta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .delta-up {
+      background: var(--red-soft);
+      color: var(--red);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .delta-down {
+      background: var(--green-soft);
+      color: var(--green);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .delta-flat {
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .trend-stats {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .trend-main-num {
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .trend-main-num small {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-left: 4px;
+    }
+
+    .trend-meta-line {
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .spark-wrap {
+      position: relative;
+      height: 124px;
+      margin-top: 2px;
+    }
+
+    /* Chart Granularity & Scope Toolbar */
+    .chart-toolbar {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .granularity-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .gran-btn {
+      background: var(--bg-elevated);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 30px;
+      transition: all 0.15s ease;
+    }
+
+    .gran-btn:hover {
+      color: var(--text);
+      background: var(--bg-hover);
+    }
+
+    .gran-btn[aria-pressed="true"] {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+
+    .chart-scope-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+    }
 
     /* Section Card */
     .card {
-      background: var(--bg-card); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 16px 18px; margin-bottom: 20px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      margin-bottom: 20px;
     }
+
     .card-header {
-      display: flex; justify-content: space-between; align-items: center;
-      gap: 12px; flex-wrap: wrap; margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
     }
-    .card-title { font-size: 14px; font-weight: 700; }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+    }
 
     /* Status Filter Buttons */
-    .status-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .status-filters {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
     .status-btn {
-      display: inline-flex; align-items: center; gap: 7px;
-      padding: 7px 13px; border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      border-radius: 8px;
       border: 1px solid var(--border);
-      background: var(--bg-elevated); color: var(--muted);
-      font-size: 12px; font-weight: 700; cursor: pointer;
+      background: var(--bg-elevated);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
       transition: all 0.15s;
     }
-    .status-btn:hover { color: var(--text); background: var(--bg-hover); }
-    .status-btn .count {
-      font-size: 11px; padding: 1px 7px; border-radius: 999px;
-      background: rgba(255,255,255,0.08);
+
+    .status-btn:hover {
+      color: var(--text);
+      background: var(--bg-hover);
     }
-    .status-btn.active[data-status="All"] { background: var(--accent-soft); color: var(--accent); border-color: rgba(56,189,248,0.5); }
-    .status-btn.active[data-status="Unresolved"] { background: var(--red-soft); color: var(--red); border-color: rgba(239,68,68,0.5); }
-    .status-btn.active[data-status="In Progress"] { background: var(--amber-soft); color: var(--amber); border-color: rgba(245,158,11,0.5); }
-    .status-btn.active[data-status="Resolved"] { background: var(--green-soft); color: var(--green); border-color: rgba(16,185,129,0.5); }
+
+    .status-btn .count {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .status-btn.active[data-status="All"] {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+
+    .status-btn.active[data-status="Unresolved"] {
+      background: var(--red-soft);
+      color: var(--red);
+      border-color: rgba(239, 68, 68, 0.5);
+    }
+
+    .status-btn.active[data-status="In Progress"] {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border-color: rgba(245, 158, 11, 0.5);
+    }
+
+    .status-btn.active[data-status="Resolved"] {
+      background: var(--green-soft);
+      color: var(--green);
+      border-color: rgba(16, 185, 129, 0.5);
+    }
 
     /* Secondary Filters */
     .filter-row {
-      display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
-      margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
     }
-    select, input[type="text"], input[type="number"], input[type="date"], textarea {
-      background: var(--bg); color: var(--text);
-      border: 1px solid var(--border); border-radius: 6px;
-      padding: 6px 10px; font-size: 12px;
+
+    select,
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    textarea {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
     }
-    select:focus, input:focus, textarea:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+
+    select:focus,
+    input:focus,
+    textarea:focus {
+      outline: 1px solid var(--accent);
+      border-color: var(--accent);
+    }
 
     /* Tables */
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td {
-      padding: 9px 10px; text-align: left;
-      border-bottom: 1px solid var(--border); vertical-align: middle;
+    .table-wrap {
+      overflow-x: auto;
     }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    th,
+    td {
+      padding: 9px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
     th {
-      font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;
-      color: var(--muted); background: rgba(15, 23, 42, 0.55); font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+      background: rgba(15, 23, 42, 0.55);
+      font-weight: 700;
       white-space: nowrap;
     }
-    tbody tr:hover { background: rgba(36, 50, 74, 0.45); }
+
+    tbody tr:hover {
+      background: rgba(36, 50, 74, 0.45);
+    }
 
     .badge {
-      display: inline-block; padding: 2px 8px; border-radius: 5px;
-      font-size: 11px; font-weight: 700; white-space: nowrap;
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
     }
-    .sev-P1 { background: var(--red-soft); color: var(--red); border: 1px solid rgba(239,68,68,0.35); }
-    .sev-P2 { background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(245,158,11,0.35); }
-    .sev-P3 { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(56,189,248,0.35); }
-    .sev-P4 { background: var(--purple-soft); color: var(--purple); border: 1px solid rgba(167,139,250,0.35); }
+
+    .sev-P1 {
+      background: var(--red-soft);
+      color: var(--red);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .sev-P2 {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .sev-P3 {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .sev-P4 {
+      background: var(--purple-soft);
+      color: var(--purple);
+      border: 1px solid rgba(167, 139, 250, 0.35);
+    }
 
     .issue-link {
-      display: inline-flex; align-items: center; gap: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-weight: 700; font-size: 12px;
-      padding: 2px 7px; border-radius: 5px;
-      background: var(--accent-soft); color: var(--accent);
+      font-weight: 700;
+      font-size: 12px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--accent-soft);
+      color: var(--accent);
       border: 1px solid rgba(56, 189, 248, 0.3);
     }
-    .issue-link:hover { background: rgba(56, 189, 248, 0.25); text-decoration: none; }
+
+    .issue-link:hover {
+      background: rgba(56, 189, 248, 0.25);
+      text-decoration: none;
+    }
 
     .inline-status {
-      font-weight: 700; font-size: 11px; padding: 4px 7px; border-radius: 6px; cursor: pointer;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 4px 7px;
+      border-radius: 6px;
+      cursor: pointer;
     }
-    .inline-status.Unresolved { background: var(--red-soft); color: var(--red); border-color: rgba(239,68,68,0.45); }
-    .inline-status.InProgress { background: var(--amber-soft); color: var(--amber); border-color: rgba(245,158,11,0.45); }
-    .inline-status.Resolved { background: var(--green-soft); color: var(--green); border-color: rgba(16,185,129,0.45); }
+
+    .inline-status.Unresolved {
+      background: var(--red-soft);
+      color: var(--red);
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .inline-status.InProgress {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+
+    .inline-status.Resolved {
+      background: var(--green-soft);
+      color: var(--green);
+      border-color: rgba(16, 185, 129, 0.45);
+    }
 
     /* Two-column bottom grids */
-    .split-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
-    @media (max-width: 1100px) { .split-grid { grid-template-columns: 1fr; } }
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 1100px) {
+      .split-grid {
+        grid-template-columns: 1fr;
+      }
+    }
 
     /* Modals */
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78);
-      display: none; align-items: center; justify-content: center;
-      z-index: 100; padding: 16px;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
     }
-    .modal-backdrop.open { display: flex; }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
     .modal {
-      background: var(--bg-elevated); border: 1px solid var(--border);
-      border-radius: 12px; width: 100%; max-width: 640px; max-height: 90vh;
-      overflow-y: auto; padding: 20px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 640px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 20px;
     }
+
     .modal-header {
-      display: flex; justify-content: space-between; align-items: center;
-      padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
     }
-    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
-    .form-field { display: flex; flex-direction: column; gap: 4px; }
-    .form-field.full { grid-column: 1 / -1; }
-    .form-field label { font-size: 11px; color: var(--muted); font-weight: 600; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .form-field.full {
+      grid-column: 1 / -1;
+    }
+
+    .form-field label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
     .modal-footer {
-      display: flex; justify-content: flex-end; gap: 8px;
-      margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
     }
 
     .report-preview {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
-      padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px; white-space: pre-wrap; color: #cbd5e1; max-height: 260px; overflow-y: auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      white-space: pre-wrap;
+      color: #cbd5e1;
+      max-height: 260px;
+      overflow-y: auto;
     }
+
     .toast {
-      position: fixed; bottom: 20px; right: 20px; z-index: 120;
-      background: #0f172a; border: 1px solid var(--accent); color: var(--text);
-      padding: 10px 16px; border-radius: 8px; font-size: 12px; font-weight: 600;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.45); display: none;
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 120;
+      background: #0f172a;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      display: none;
     }
-    .toast.show { display: block; }
+
+    .toast.show {
+      display: block;
+    }
   </style>
 </head>
+
 <body>
 
   <!-- Top Navigation -->
   <header class="topbar">
     <div class="brand">
-      <span class="brand-badge">Annex 7 Ops</span>
+      <div class="brand-logo-wrap">
+        <img id="customBrandLogo" class="brand-logo-img" alt="Embedded Brand Logo" hidden />
+        <svg id="defaultBrandEmblem" class="brand-emblem" role="img" viewBox="0 0 36 36"
+          aria-label="Nick Scali and Kyanon Digital Emblem">
+          <title>Nick Scali × Kyanon Digital</title>
+          <defs>
+            <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#0284c7" />
+              <stop offset="100%" stop-color="#6366f1" />
+            </linearGradient>
+          </defs>
+          <rect width="36" height="36" rx="8" fill="url(#brandGrad)" />
+          <path d="M8 24 L13 15 L18 19 L23 11 L28 16" fill="none" stroke="#ffffff" stroke-width="2.6"
+            stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="28" cy="16" r="2.2" fill="#10b981" />
+        </svg>
+        <span class="brand-badge">Annex 7 Ops</span>
+      </div>
       <div>
         <h1>Nick Scali × Kyanon Digital — Production Support SLA & Incident Dashboard</h1>
-        <div class="sub">Standardized ITIL v4 / PMBOK Operations Hub • Sydney AEDT ↔ Vietnam GMT+7 • Go-Live: 21 Dec 2026</div>
+        <div class="sub">Standardized ITIL v4 / PMBOK Operations Hub • Sydney AEDT ↔ Vietnam GMT+7 • Go-Live: 21 Dec
+          2026</div>
       </div>
     </div>
     <div class="topbar-actions">
       <span id="syncPill" class="sync-pill local">Baseline + Local Edits</span>
-      <button class="btn btn-success" onclick="syncFromGoogleSheet(true)" title="Pull latest Jira tasks into Google Sheet and refresh this Dashboard">⚡ Sync Jira → Dashboard</button>
-      <button class="btn btn-primary" onclick="openImportModal()">📥 Import / Paste Sheet</button>
-      <button class="btn" onclick="syncFromGoogleSheet(false)">↻ Sync Sheet</button>
-      <a id="openSheetLink" class="btn" target="_blank" rel="noopener">↗ Open Google Sheet</a>
-      <a id="openAnnexLink" class="btn" target="_blank" rel="noopener">📄 Annex 7 Doc</a>
-      <button class="btn" onclick="openSettingsModal()">⚙ Settings</button>
+      <button type="button" class="btn btn-success" onclick="syncFromGoogleSheet(true)"
+        title="Pull latest Jira issues into Google Sheet and refresh Dashboard">⚡ Sync Jira → Dashboard</button>
+      <button type="button" class="btn" onclick="syncFromGoogleSheet(false)"
+        title="Reload current rows from Google Sheet">↻ Refresh Sheet</button>
+      <a id="openSheetLink" class="btn" target="_blank" rel="noopener">↗ Google Sheet</a>
+      <a id="openAnnexLink" class="btn" target="_blank" rel="noopener">📄 Annex 7</a>
+      <button type="button" class="btn" onclick="openSettingsModal()">⚙ Settings</button>
     </div>
   </header>
 
@@ -362,25 +1093,178 @@
     <section class="cadence-brief" id="cadenceBrief">
       <div>
         <h2 id="briefTitle">Every 30 Minutes — P1 Critical Incident Update View</h2>
-        <p id="briefDesc">24/7 SLA applies: 5-min Automated Alert Ack, 15-min Response, 2-hr Restore, mandatory Slack updates every 30 minutes (never paused during 3rd-party/iCube waits).</p>
+        <p id="briefDesc">24/7 SLA applies: 5-min Automated Alert Ack, 15-min Response, 2-hr Restore, mandatory Slack
+          updates every 30 minutes (never paused during 3rd-party/iCube waits).</p>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn btn-success" onclick="openReportGenerator()">📋 Generate & Copy Cadence Report</button>
-        <button class="btn btn-primary" onclick="openIssueModal()">+ Log New Issue</button>
+        <button type="button" class="btn btn-success" onclick="openReportGenerator()">📋 Report &amp; Export</button>
+        <button type="button" class="btn btn-primary" onclick="openIssueModal()">+ Log New Issue</button>
       </div>
     </section>
 
     <!-- KPI Summary Cards -->
     <section class="kpi-grid" id="kpiGrid"></section>
 
-    <!-- 4 Charts Grid -->
+    <!-- Multi-Horizon Trend Pulse (Daily / Weekly / Monthly Line Overview) -->
+    <section aria-labelledby="trendSectionHeading">
+      <div class="trend-section-header">
+        <div>
+          <h2 id="trendSectionHeading" class="trend-section-title">📈 Multi-Horizon Trend Pulse — Daily, Weekly &amp;
+            Monthly</h2>
+          <div class="trend-section-sub">Track intake vs. resolution trends across all 3 time horizons; click any card
+            title to focus the detailed charts below.</div>
+        </div>
+      </div>
+      <div class="trend-strip" id="trendStrip">
+        <article class="trend-card active-horizon" id="cardHorizonDay">
+          <div class="trend-card-head">
+            <button type="button" class="trend-horizon-btn" onclick="setGranularity('day')">
+              Daily Trend <span class="trend-horizon-tag">By Day</span>
+            </button>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="trend-delta-pill delta-flat" id="dayDeltaPill">—</span>
+              <button type="button" class="chart-dl-btn" onclick="downloadChartPng('trendDaySpark','daily-trend')"
+                aria-label="Download Daily Trend PNG">PNG</button>
+            </div>
+          </div>
+          <div class="trend-stats">
+            <div class="trend-main-num" id="dayLatestVal">0<small>issues</small></div>
+            <div class="trend-meta-line" id="dayMetaLine">Prev: — • Peak: —</div>
+          </div>
+          <div class="spark-wrap"><canvas id="trendDaySpark"></canvas></div>
+        </article>
+
+        <article class="trend-card" id="cardHorizonWeek">
+          <div class="trend-card-head">
+            <button type="button" class="trend-horizon-btn" onclick="setGranularity('week')">
+              Weekly Trend <span class="trend-horizon-tag">By Week</span>
+            </button>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="trend-delta-pill delta-flat" id="weekDeltaPill">—</span>
+              <button type="button" class="chart-dl-btn" onclick="downloadChartPng('trendWeekSpark','weekly-trend')"
+                aria-label="Download Weekly Trend PNG">PNG</button>
+            </div>
+          </div>
+          <div class="trend-stats">
+            <div class="trend-main-num" id="weekLatestVal">0<small>issues</small></div>
+            <div class="trend-meta-line" id="weekMetaLine">Prev: — • Avg/wk: —</div>
+          </div>
+          <div class="spark-wrap"><canvas id="trendWeekSpark"></canvas></div>
+        </article>
+
+        <article class="trend-card" id="cardHorizonMonth">
+          <div class="trend-card-head">
+            <button type="button" class="trend-horizon-btn" onclick="setGranularity('month')">
+              Monthly Trend <span class="trend-horizon-tag">By Month</span>
+            </button>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="trend-delta-pill delta-flat" id="monthDeltaPill">—</span>
+              <button type="button" class="chart-dl-btn" onclick="downloadChartPng('trendMonthSpark','monthly-trend')"
+                aria-label="Download Monthly Trend PNG">PNG</button>
+            </div>
+          </div>
+          <div class="trend-stats">
+            <div class="trend-main-num" id="monthLatestVal">0<small>issues</small></div>
+            <div class="trend-meta-line" id="monthMetaLine">Prev: — • Avg/mo: —</div>
+          </div>
+          <div class="spark-wrap"><canvas id="trendMonthSpark"></canvas></div>
+        </article>
+      </div>
+
+      <!-- Granularity & Scope Controls for Detailed Charts -->
+      <div class="chart-toolbar">
+        <div class="granularity-group" role="group" aria-label="Chart time granularity">
+          <span style="font-size:12px; font-weight:700; color:var(--muted); margin-right:4px;">Timeframe:</span>
+          <button type="button" class="gran-btn" data-gran="day" aria-pressed="true" onclick="setGranularity('day')">📅
+            Daily</button>
+          <button type="button" class="gran-btn" data-gran="week" aria-pressed="false"
+            onclick="setGranularity('week')">📆 Weekly</button>
+          <button type="button" class="gran-btn" data-gran="month" aria-pressed="false"
+            onclick="setGranularity('month')">🗓 Monthly</button>
+        </div>
+        <div class="chart-scope-wrap">
+          <span id="chartScopeSummary">Scope: All Logged Issues</span>
+          <div class="granularity-group" role="group" aria-label="Chart dataset scope">
+            <button type="button" class="gran-btn" data-scope="all" aria-pressed="true"
+              onclick="setChartScope('all')">All Issues</button>
+            <button type="button" class="gran-btn" data-scope="filtered" aria-pressed="false"
+              onclick="setChartScope('filtered')">Match Table Filters</button>
+          </div>
+          <button type="button" class="gran-btn" id="toggleImgModeBtn" aria-pressed="false"
+            onclick="toggleEmbeddedImageMode()"
+            title="Switch charts between interactive Canvas and direct Base64 &lt;img&gt; snapshots">🖼 Embed as
+            &lt;img&gt;</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8 Charts Grid (4 Time-Series Trend Charts + 4 Operational Annex 7 Charts) -->
     <section class="charts-grid">
       <div class="chart-card">
         <div class="chart-header">
           <div>
-            <div class="chart-title">Daily Issue Detection Volume by Severity</div>
-            <div class="chart-subtitle">Issues detected per day across Better Stack, CloudWatch, Slack & Jira (P1–P4)</div>
+            <div class="chart-title" id="trendVolumeTitle">Issue Volume &amp; Resolution Line Trend (Daily)</div>
+            <div class="chart-subtitle" id="trendVolumeSub">Logged intake, resolved volume, and open backlog trajectory
+            </div>
           </div>
+          <button type="button" class="chart-dl-btn"
+            onclick="downloadChartPng('trendVolumeLineChart','volume-resolution-line')"
+            aria-label="Download Volume Line Chart PNG">⬇ PNG</button>
+        </div>
+        <div class="chart-wrap"><canvas id="trendVolumeLineChart"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title" id="deltaChangeTitle">Period-over-Period Increase / Decrease (Δ) &amp; Resolution %
+            </div>
+            <div class="chart-subtitle" id="deltaChangeSub">Red bars = increase (+Δ) • Green bars = decrease (-Δ) • Line
+              = Resolution Rate (%)</div>
+          </div>
+          <button type="button" class="chart-dl-btn"
+            onclick="downloadChartPng('deltaChangeChart','delta-increase-decrease')"
+            aria-label="Download Delta Chart PNG">⬇ PNG</button>
+        </div>
+        <div class="chart-wrap"><canvas id="deltaChangeChart"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title" id="severityLineTitle">Severity Trend Lines (P1–P4)</div>
+            <div class="chart-subtitle" id="severityLineSub">Individual trend trajectories by severity (P1 Critical → P4
+              Low)</div>
+          </div>
+          <button type="button" class="chart-dl-btn"
+            onclick="downloadChartPng('severityLineChart','severity-trend-lines')"
+            aria-label="Download Severity Trend Lines PNG">⬇ PNG</button>
+        </div>
+        <div class="chart-wrap"><canvas id="severityLineChart"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title" id="slaTrendTitle">SLA Response % &amp; Avg Restore Time Trend</div>
+            <div class="chart-subtitle" id="slaTrendSub">Response SLA attainment (%) and average restore time (minutes)
+              per period</div>
+          </div>
+          <button type="button" class="chart-dl-btn" onclick="downloadChartPng('slaTrendLineChart','sla-restore-trend')"
+            aria-label="Download SLA Trend Line PNG">⬇ PNG</button>
+        </div>
+        <div class="chart-wrap"><canvas id="slaTrendLineChart"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title" id="dailyChartTitle">Issue Detection Volume by Severity (Daily)</div>
+            <div class="chart-subtitle">Issues detected per period across Better Stack, CloudWatch, Slack &amp; Jira
+              (P1–P4)</div>
+          </div>
+          <button type="button" class="chart-dl-btn" onclick="downloadChartPng('dailyChart','severity-stacked-bar')"
+            aria-label="Download Severity Bar Chart PNG">⬇ PNG</button>
         </div>
         <div class="chart-wrap"><canvas id="dailyChart"></canvas></div>
       </div>
@@ -391,6 +1275,8 @@
             <div class="chart-title">SLA Attainment vs. Annex 7 Targets (%)</div>
             <div class="chart-subtitle">Actual SLA compliance compared against Schedule 1 Green thresholds</div>
           </div>
+          <button type="button" class="chart-dl-btn" onclick="downloadChartPng('slaChart','sla-attainment')"
+            aria-label="Download SLA Attainment PNG">⬇ PNG</button>
         </div>
         <div class="chart-wrap"><canvas id="slaChart"></canvas></div>
       </div>
@@ -401,6 +1287,8 @@
             <div class="chart-title">Coverage Window Distribution (Sydney AEDT ↔ GMT+7)</div>
             <div class="chart-subtitle">Issue load across the 5 contractual support windows (W1–W5)</div>
           </div>
+          <button type="button" class="chart-dl-btn" onclick="downloadChartPng('windowChart','coverage-window')"
+            aria-label="Download Coverage Window PNG">⬇ PNG</button>
         </div>
         <div class="chart-wrap"><canvas id="windowChart"></canvas></div>
       </div>
@@ -408,9 +1296,11 @@
       <div class="chart-card">
         <div class="chart-header">
           <div>
-            <div class="chart-title">Issue Resolution Status & Systems in Scope</div>
+            <div class="chart-title">Issue Resolution Status &amp; Systems in Scope</div>
             <div class="chart-subtitle">Live status breakdown (Unresolved / In Progress / Resolved)</div>
           </div>
+          <button type="button" class="chart-dl-btn" onclick="downloadChartPng('statusChart','resolution-status')"
+            aria-label="Download Status Doughnut PNG">⬇ PNG</button>
         </div>
         <div class="chart-wrap"><canvas id="statusChart"></canvas></div>
       </div>
@@ -422,14 +1312,19 @@
         <div>
           <div class="card-title">Incident & Issue Log (Editable Status Hub + Hyperlinked Tickets)</div>
           <div style="font-size:11px; color:var(--muted);">
-            Click any <strong>Issue Key</strong> to open Jira. Change <strong>Status</strong> inline to update charts, Scorecard &amp; local storage, or export back to Google Sheets.
+            Click any <strong>Issue Key</strong> to open Jira. Change <strong>Status</strong> inline to update charts,
+            Scorecard &amp; local storage, or export back to Google Sheets.
           </div>
         </div>
         <div class="status-filters" id="statusFilterButtons">
-          <button class="status-btn active" data-status="All" onclick="setStatusFilter('All')">All <span class="count" id="cntAll">0</span></button>
-          <button class="status-btn" data-status="Unresolved" onclick="setStatusFilter('Unresolved')">Unresolved <span class="count" id="cntUnresolved">0</span></button>
-          <button class="status-btn" data-status="In Progress" onclick="setStatusFilter('In Progress')">In Progress <span class="count" id="cntInProgress">0</span></button>
-          <button class="status-btn" data-status="Resolved" onclick="setStatusFilter('Resolved')">Resolved <span class="count" id="cntResolved">0</span></button>
+          <button class="status-btn active" data-status="All" onclick="setStatusFilter('All')">All <span class="count"
+              id="cntAll">0</span></button>
+          <button class="status-btn" data-status="Unresolved" onclick="setStatusFilter('Unresolved')">Unresolved <span
+              class="count" id="cntUnresolved">0</span></button>
+          <button class="status-btn" data-status="In Progress" onclick="setStatusFilter('In Progress')">In Progress
+            <span class="count" id="cntInProgress">0</span></button>
+          <button class="status-btn" data-status="Resolved" onclick="setStatusFilter('Resolved')">Resolved <span
+              class="count" id="cntResolved">0</span></button>
         </div>
       </div>
 
@@ -449,7 +1344,8 @@
           <option value="W4 (22:00-04:00 AEDT)">W4 (22:00-04:00 AEDT)</option>
           <option value="W5 (04:00-07:30 AEDT)">W5 (04:00-07:30 AEDT)</option>
         </select>
-        <input type="text" id="searchInput" placeholder="Search Issue Key, System, Assignee, Summary..." oninput="renderAll()" style="min-width:250px; flex:1;" />
+        <input type="text" id="searchInput" placeholder="Search Issue Key, System, Assignee, Summary..."
+          oninput="renderAll()" style="min-width:250px; flex:1;" />
         <button class="btn btn-sm" onclick="exportIssuesCsv()">⬇ Export CSV</button>
         <button class="btn btn-sm" onclick="copyForGoogleSheet()">📋 Copy TSV for Google Sheet</button>
         <button class="btn btn-sm" onclick="resetToBaseline()">↺ Reset Local Edits</button>
@@ -484,7 +1380,8 @@
         <div class="card-header">
           <div>
             <div class="card-title">Schedule 1: Monthly Scorecard Monitor (Measures 1–10)</div>
-            <div style="font-size:11px; color:var(--muted);">Overall rating = worst Service Measure (1–7). Hygiene (8–10) can trigger Amber only.</div>
+            <div style="font-size:11px; color:var(--muted);">Overall rating = worst Service Measure (1–7). Hygiene
+              (8–10) can trigger Amber only.</div>
           </div>
           <span id="overallScorecardBadge" class="badge rag-green">Overall: Green</span>
         </div>
@@ -508,7 +1405,8 @@
         <div class="card-header">
           <div>
             <div class="card-title">Client Coverage Windows &amp; Escalation Matrix</div>
-            <div style="font-size:11px; color:var(--muted);">Annex 7 Sections 2 &amp; 4 (linked to Google Sheet tab <code>Shift_Coverage_And_Response</code>)</div>
+            <div style="font-size:11px; color:var(--muted);">Annex 7 Sections 2 &amp; 4 (linked to Google Sheet tab
+              <code>Shift_Coverage_And_Response</code>)</div>
           </div>
         </div>
         <div class="table-wrap">
@@ -525,9 +1423,13 @@
             <tbody id="coverageBody"></tbody>
           </table>
         </div>
-        <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border); font-size:11px; color:var(--muted);">
-          <strong>Client Escalation (L4):</strong> Josh Wong (Technical &amp; Access Owner) • Elliot Scali (Business Impact &amp; Customer Comms) • Eitan Schleissner (Major &amp; Security Incidents)<br/>
-          <strong>Slack Channels:</strong> <code>#nickscali-infra-alerts</code>, <code>#kyanon-nickscali</code>, <code>#jira-notifications</code> • <strong>Jira Projects:</strong> <code>WWS</code>, <code>OP</code>, <code>WDP</code>
+        <div
+          style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border); font-size:11px; color:var(--muted);">
+          <strong>Client Escalation (L4):</strong> Josh Wong (Technical &amp; Access Owner) • Elliot Scali (Business
+          Impact &amp; Customer Comms) • Eitan Schleissner (Major &amp; Security Incidents)<br />
+          <strong>Slack Channels:</strong> <code>#nickscali-infra-alerts</code>, <code>#kyanon-nickscali</code>,
+          <code>#jira-notifications</code> • <strong>Jira Projects:</strong> <code>WWS</code>, <code>OP</code>,
+          <code>WDP</code>
         </div>
       </div>
     </section>
@@ -643,19 +1545,33 @@
           </div>
           <div class="form-field">
             <label>Ack SLA Met?</label>
-            <select id="fAckMet"><option>Yes</option><option>No</option><option>N/A</option></select>
+            <select id="fAckMet">
+              <option>Yes</option>
+              <option>No</option>
+              <option>N/A</option>
+            </select>
           </div>
           <div class="form-field">
             <label>Response SLA Met?</label>
-            <select id="fRespMet"><option>Yes</option><option>No</option></select>
+            <select id="fRespMet">
+              <option>Yes</option>
+              <option>No</option>
+            </select>
           </div>
           <div class="form-field">
             <label>Restore SLA Met?</label>
-            <select id="fRestMet"><option>Yes</option><option>No</option><option>N/A</option></select>
+            <select id="fRestMet">
+              <option>Yes</option>
+              <option>No</option>
+              <option>N/A</option>
+            </select>
           </div>
           <div class="form-field">
             <label>Update Cadence Met?</label>
-            <select id="fUpdMet"><option>Yes</option><option>No</option></select>
+            <select id="fUpdMet">
+              <option>Yes</option>
+              <option>No</option>
+            </select>
           </div>
           <div class="form-field">
             <label>PIR Status</label>
@@ -706,42 +1622,31 @@
         </div>
         <div class="form-field full">
           <label>Optional Published CSV URL (File → Share → Publish to web → Incident_And_Issue_Log as CSV)</label>
-          <input type="text" id="cfgCsvUrl" placeholder="Leave blank to use Apps Script Web App URL or Google Visualization API" />
+          <input type="text" id="cfgCsvUrl"
+            placeholder="Leave blank to use Apps Script Web App URL or Google Visualization API" />
+        </div>
+        <div class="form-field full">
+          <label for="cfgLogoFile">Embedded Brand Logo / Image (Base64 Data-URI, no external URL)</label>
+          <input type="file" id="cfgLogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml"
+            onchange="handleLogoUpload(event)" />
+          <div class="logo-preview-box" style="margin-top:6px;">
+            <img id="cfgLogoPreview" alt="Embedded Logo Preview"
+              style="max-height:28px; max-width:160px; object-fit:contain;" hidden />
+            <span id="cfgLogoStatus" style="font-size:11px; color:var(--muted);">Using built-in inline SVG emblem</span>
+            <button type="button" class="btn btn-sm" onclick="clearEmbeddedLogo()"
+              style="margin-inline-start:auto;">Reset Logo</button>
+          </div>
         </div>
       </div>
       <p style="font-size:11px; color:var(--muted); margin-top:10px;">
-        Note: To allow direct browser sync via <strong>Sync Google Sheet</strong>, set the Google Sheet sharing to <em>Anyone with the link (Viewer)</em> or publish the <code>Incident_And_Issue_Log</code> tab as CSV and paste the URL above.
+        <strong>Sync Guide:</strong> Paste your deployed Apps Script Web App URL ending with <code>/exec</code> (Deploy
+        as <em>Execute as: Me</em>, <em>Who has access: Anyone</em>). For Google Sheet direct sync without Web App, set
+        Sheet sharing to <em>Anyone with the link (Viewer)</em> or provide a Published CSV URL.
       </p>
       <div class="modal-footer">
-        <button class="btn" onclick="closeModal('settingsModal')">Close</button>
-        <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Import / Paste from Google Sheet Modal -->
-  <div class="modal-backdrop" id="importModal">
-    <div class="modal">
-      <div class="modal-header">
-        <h3>Import Data from Google Sheet (Workspace-Safe)</h3>
-        <button class="btn btn-sm" onclick="closeModal('importModal')">✕</button>
-      </div>
-      <p style="font-size:12px; color:var(--muted); margin-bottom:12px;">
-        Because Kyanon Digital Google Workspace restricts public link sharing, you can sync securely in 3 seconds without changing sharing permissions:
-      </p>
-      <div class="form-grid">
-        <div class="form-field full">
-          <label>Option 1 — Upload CSV (In Google Sheet tab <code>Incident_And_Issue_Log</code>: File → Download → CSV)</label>
-          <input type="file" id="csvFileInput" accept=".csv,.tsv,.txt" onchange="handleCsvFileUpload(event)" />
-        </div>
-        <div class="form-field full">
-          <label>Option 2 — Copy &amp; Paste directly from Google Sheet (<code>Cmd+A</code> → <code>Cmd+C</code> in <code>Incident_And_Issue_Log</code>, then <code>Cmd+V</code> below)</label>
-          <textarea id="pasteSheetArea" rows="7" placeholder="Paste rows copied from Google Sheet (tab-separated) or CSV text here..."></textarea>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button class="btn" onclick="closeModal('importModal')">Cancel</button>
-        <button class="btn btn-primary" onclick="importFromPastedText()">Import &amp; Update Dashboard</button>
+        <button type="button" class="btn" onclick="openWebAppInTab(false)">↗ Open Web App URL</button>
+        <button type="button" class="btn" onclick="closeModal('settingsModal')">Close</button>
+        <button type="button" class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
       </div>
     </div>
   </div>
@@ -754,9 +1659,12 @@
         <button class="btn btn-sm" onclick="closeModal('reportModal')">✕</button>
       </div>
       <pre id="reportPreview" class="report-preview"></pre>
-      <div class="modal-footer">
+      <div class="modal-footer" style="flex-wrap:wrap;">
         <button class="btn" onclick="closeModal('reportModal')">Close</button>
-        <button class="btn btn-success" onclick="copyReportText()">📋 Copy to Clipboard</button>
+        <button class="btn btn-primary" onclick="exportStaticHtmlReport()">📄 Download Static HTML (Embedded
+          PNGs)</button>
+        <button class="btn btn-primary" onclick="exportMarkdownWithImages()">📝 Export Markdown (Embedded PNGs)</button>
+        <button class="btn btn-success" onclick="copyReportText()">📋 Copy Text</button>
       </div>
     </div>
   </div>
@@ -770,7 +1678,8 @@
       pirUrl: "https://nickscali.atlassian.net/wiki/spaces/OP/pages/3403644932",
       annex7Url: "https://docs.google.com/document/d/1nc209OTo12YOCimGb0YIBaDxu37Fqiyq/edit",
       webAppUrl: "",
-      publishedCsvUrl: ""
+      publishedCsvUrl: "",
+      embeddedLogoDataUri: ""
     };
 
     const COVERAGE_WINDOWS = [
@@ -828,7 +1737,11 @@
     let issues = loadIssues();
     let currentCadence = "30m";
     let currentStatus = "All";
+    let currentGranularity = "day";
+    let chartScope = "all";
+    let embeddedImageMode = false;
     let charts = {};
+    const prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     function loadConfig() {
       try {
@@ -860,6 +1773,63 @@
     function applyLinks() {
       document.getElementById("openSheetLink").href = `https://docs.google.com/spreadsheets/d/${config.sheetId}/edit`;
       document.getElementById("openAnnexLink").href = config.annex7Url;
+      applyEmbeddedLogo();
+    }
+
+    function applyEmbeddedLogo() {
+      const img = document.getElementById("customBrandLogo");
+      const svg = document.getElementById("defaultBrandEmblem");
+      if (!img || !svg) return;
+      if (config.embeddedLogoDataUri) {
+        img.src = config.embeddedLogoDataUri;
+        img.hidden = false;
+        img.style.display = "block";
+        svg.style.display = "none";
+      } else {
+        img.removeAttribute("src");
+        img.hidden = true;
+        img.style.display = "none";
+        svg.style.display = "block";
+      }
+    }
+
+    function handleLogoUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        config.embeddedLogoDataUri = String(ev.target.result || "");
+        localStorage.setItem("nick_scali_cfg_v1", JSON.stringify(config));
+        applyEmbeddedLogo();
+        updateLogoSettingsPreview();
+        showToast("Custom brand logo embedded (Base64 Data-URI)");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearEmbeddedLogo() {
+      config.embeddedLogoDataUri = "";
+      localStorage.setItem("nick_scali_cfg_v1", JSON.stringify(config));
+      const input = document.getElementById("cfgLogoFile");
+      if (input) input.value = "";
+      applyEmbeddedLogo();
+      updateLogoSettingsPreview();
+      showToast("Reverted to built-in inline SVG emblem");
+    }
+
+    function updateLogoSettingsPreview() {
+      const prev = document.getElementById("cfgLogoPreview");
+      const status = document.getElementById("cfgLogoStatus");
+      if (!prev || !status) return;
+      if (config.embeddedLogoDataUri) {
+        prev.src = config.embeddedLogoDataUri;
+        prev.hidden = false;
+        status.textContent = "Custom image embedded directly (Base64 Data-URI)";
+      } else {
+        prev.removeAttribute("src");
+        prev.hidden = true;
+        status.textContent = "Using built-in inline SVG emblem";
+      }
     }
 
     function setCadence(cadence) {
@@ -983,23 +1953,581 @@
       `;
     }
 
-    function renderCharts(sc) {
-      // 1. Daily Issue Detection Chart
-      const dates = [...new Set(issues.map(i => i.date))].sort();
-      const countBy = (d, s) => issues.filter(i => i.date === d && i.severity === s).length;
-      updateChart("dailyChart", "bar", {
-        labels: dates,
-        datasets: [
-          { label: "P1 Critical", data: dates.map(d => countBy(d, "P1")), backgroundColor: "#ef4444" },
-          { label: "P2 High", data: dates.map(d => countBy(d, "P2")), backgroundColor: "#f59e0b" },
-          { label: "P3 Medium", data: dates.map(d => countBy(d, "P3")), backgroundColor: "#38bdf8" },
-          { label: "P4 Low", data: dates.map(d => countBy(d, "P4")), backgroundColor: "#a78bfa" }
-        ]
-      }, { scales: { x: { stacked: true, ticks: { color: "#94a3b8" } }, y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1, color: "#94a3b8" } } } });
+    function setGranularity(gran) {
+      currentGranularity = gran;
+      document.querySelectorAll(".gran-btn[data-gran]").forEach(b => {
+        b.setAttribute("aria-pressed", String(b.dataset.gran === gran));
+      });
+      document.getElementById("cardHorizonDay").classList.toggle("active-horizon", gran === "day");
+      document.getElementById("cardHorizonWeek").classList.toggle("active-horizon", gran === "week");
+      document.getElementById("cardHorizonMonth").classList.toggle("active-horizon", gran === "month");
+      renderCharts(computeScorecard(getChartDataset()));
+    }
 
-      // 2. SLA Attainment vs Target
-      const respPct = issues.length ? (issues.filter(i => i.respMet === "Yes").length / issues.length) * 100 : 100;
-      const restEl = issues.filter(i => i.restMet && i.restMet !== "N/A");
+    function setChartScope(scope) {
+      chartScope = scope;
+      document.querySelectorAll(".gran-btn[data-scope]").forEach(b => {
+        b.setAttribute("aria-pressed", String(b.dataset.scope === scope));
+      });
+      renderCharts(computeScorecard(getChartDataset()));
+    }
+
+    function getChartDataset() {
+      return chartScope === "filtered" ? getFilteredIssues(false) : issues;
+    }
+
+    function parseIssueDate(raw) {
+      const s = String(raw || "").trim();
+      if (!s) return null;
+      let y, m, d;
+      let match = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (match) {
+        y = Number(match[1]); m = Number(match[2]); d = Number(match[3]);
+      } else {
+        match = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+        if (match) {
+          d = Number(match[1]); m = Number(match[2]); y = Number(match[3]);
+        }
+      }
+      if (!y || !m || !d) {
+        const parsed = new Date(s);
+        if (isNaN(parsed.getTime())) return null;
+        return new Date(Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate()));
+      }
+      return new Date(Date.UTC(y, m - 1, d));
+    }
+
+    function formatIsoDay(dt) {
+      return dt.toISOString().slice(0, 10);
+    }
+
+    function formatShortDay(dt) {
+      return dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
+    }
+
+    function getIsoWeekStart(dt) {
+      const d = new Date(dt.getTime());
+      const day = d.getUTCDay() || 7;
+      d.setUTCDate(d.getUTCDate() - day + 1);
+      return d;
+    }
+
+    function getIsoWeekMeta(dt) {
+      const monday = getIsoWeekStart(dt);
+      const sunday = new Date(monday.getTime());
+      sunday.setUTCDate(sunday.getUTCDate() + 6);
+      const thu = new Date(monday.getTime());
+      thu.setUTCDate(thu.getUTCDate() + 3);
+      const weekYear = thu.getUTCFullYear();
+      const yearStart = new Date(Date.UTC(weekYear, 0, 1));
+      const weekNo = Math.ceil((((thu - yearStart) / 86400000) + 1) / 7);
+      const key = `${weekYear}-W${String(weekNo).padStart(2, "0")}`;
+      const label = `W${String(weekNo).padStart(2, "0")} (${formatShortDay(monday)})`;
+      const fullLabel = `${key}: ${formatShortDay(monday)} – ${formatShortDay(sunday)}`;
+      return { key, label, fullLabel, startDate: monday };
+    }
+
+    function getMonthMeta(dt) {
+      const y = dt.getUTCFullYear();
+      const m = dt.getUTCMonth();
+      const key = `${y}-${String(m + 1).padStart(2, "0")}`;
+      const label = dt.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+      return { key, label, fullLabel: label, startDate: new Date(Date.UTC(y, m, 1)) };
+    }
+
+    function aggregateByGranularity(dataset, gran) {
+      const valid = dataset
+        .map(item => ({ item, dt: parseIssueDate(item.date) }))
+        .filter(x => x.dt !== null)
+        .sort((a, b) => a.dt - b.dt);
+
+      if (!valid.length) return [];
+
+      const map = new Map();
+      const getMeta = (dt) => {
+        if (gran === "week") return getIsoWeekMeta(dt);
+        if (gran === "month") return getMonthMeta(dt);
+        const key = formatIsoDay(dt);
+        return { key, label: formatShortDay(dt), fullLabel: key, startDate: dt };
+      };
+
+      const minDt = valid[0].dt;
+      const maxDt = valid[valid.length - 1].dt;
+
+      // Fill continuous calendar gaps up to reasonable bounds so 0-issue periods appear faithfully on line charts
+      if (gran === "day") {
+        const spanDays = Math.round((maxDt - minDt) / 86400000);
+        if (spanDays <= 120) {
+          for (let cur = new Date(minDt.getTime()); cur <= maxDt; cur.setUTCDate(cur.getUTCDate() + 1)) {
+            const meta = getMeta(cur);
+            if (!map.has(meta.key)) map.set(meta.key, createEmptyBucket(meta));
+          }
+        }
+      } else if (gran === "week") {
+        const startMon = getIsoWeekStart(minDt);
+        const endMon = getIsoWeekStart(maxDt);
+        const spanWeeks = Math.round((endMon - startMon) / (7 * 86400000));
+        if (spanWeeks <= 52) {
+          for (let cur = new Date(startMon.getTime()); cur <= endMon; cur.setUTCDate(cur.getUTCDate() + 7)) {
+            const meta = getMeta(cur);
+            if (!map.has(meta.key)) map.set(meta.key, createEmptyBucket(meta));
+          }
+        }
+      } else if (gran === "month") {
+        const startM = new Date(Date.UTC(minDt.getUTCFullYear(), minDt.getUTCMonth(), 1));
+        const endM = new Date(Date.UTC(maxDt.getUTCFullYear(), maxDt.getUTCMonth(), 1));
+        const spanMonths = (endM.getUTCFullYear() - startM.getUTCFullYear()) * 12 + (endM.getUTCMonth() - startM.getUTCMonth());
+        if (spanMonths <= 36) {
+          for (let cur = new Date(startM.getTime()); cur <= endM; cur.setUTCMonth(cur.getUTCMonth() + 1)) {
+            const meta = getMeta(cur);
+            if (!map.has(meta.key)) map.set(meta.key, createEmptyBucket(meta));
+          }
+        }
+      }
+
+      valid.forEach(({ item, dt }) => {
+        const meta = getMeta(dt);
+        if (!map.has(meta.key)) map.set(meta.key, createEmptyBucket(meta));
+        const b = map.get(meta.key);
+        b.total += 1;
+        if (item.status === "Resolved") b.resolved += 1;
+        else b.open += 1;
+        if (item.severity === "P1") b.p1 += 1;
+        else if (item.severity === "P2") b.p2 += 1;
+        else if (item.severity === "P3") b.p3 += 1;
+        else b.p4 += 1;
+        if (item.respMet === "Yes") b.respYes += 1;
+        if (item.respMet) b.respCount += 1;
+        if (item.restMin !== "" && item.restMin !== null && !isNaN(Number(item.restMin))) {
+          b.restSum += Number(item.restMin);
+          b.restCount += 1;
+        }
+      });
+
+      const list = [...map.values()].sort((a, b) => a.startDate - b.startDate);
+      list.forEach((b, idx) => {
+        const prev = idx > 0 ? list[idx - 1] : null;
+        b.delta = prev ? (b.total - prev.total) : 0;
+        b.deltaPct = (prev && prev.total > 0) ? ((b.delta / prev.total) * 100) : null;
+        b.resRate = b.total > 0 ? Number(((b.resolved / b.total) * 100).toFixed(1)) : null;
+        b.slaRespPct = b.respCount > 0 ? Number(((b.respYes / b.respCount) * 100).toFixed(1)) : null;
+        b.avgRestMin = b.restCount > 0 ? Math.round(b.restSum / b.restCount) : null;
+      });
+      return list;
+    }
+
+    function createEmptyBucket(meta) {
+      return {
+        key: meta.key,
+        label: meta.label,
+        fullLabel: meta.fullLabel,
+        startDate: new Date(meta.startDate.getTime()),
+        total: 0, resolved: 0, open: 0,
+        p1: 0, p2: 0, p3: 0, p4: 0,
+        respYes: 0, respCount: 0,
+        restSum: 0, restCount: 0
+      };
+    }
+
+    function formatDeltaBadge(bucket, prevBucket) {
+      if (!bucket) return { text: "—", cls: "delta-flat" };
+      if (!prevBucket) return { text: "Baseline", cls: "delta-flat" };
+      const diff = bucket.delta;
+      const pctText = bucket.deltaPct !== null ? ` (${diff > 0 ? "+" : ""}${bucket.deltaPct.toFixed(0)}%)` : "";
+      if (diff > 0) return { text: `▲ +${diff}${pctText}`, cls: "delta-up" };
+      if (diff < 0) return { text: `▼ ${diff}${pctText}`, cls: "delta-down" };
+      return { text: "— 0 (0%)", cls: "delta-flat" };
+    }
+
+    function renderTrendHorizonCard(dataset, gran, prefix, unitLabel, canvasId) {
+      const buckets = aggregateByGranularity(dataset, gran);
+      const latest = buckets.length ? buckets[buckets.length - 1] : null;
+      const prev = buckets.length > 1 ? buckets[buckets.length - 2] : null;
+      const badge = formatDeltaBadge(latest, prev);
+
+      const pillEl = document.getElementById(`${prefix}DeltaPill`);
+      pillEl.textContent = badge.text;
+      pillEl.className = `trend-delta-pill ${badge.cls}`;
+
+      const valEl = document.getElementById(`${prefix}LatestVal`);
+      valEl.innerHTML = latest
+        ? `${latest.total}<small>${latest.label} (${latest.resolved} resolved)</small>`
+        : `0<small>No data</small>`;
+
+      const peak = buckets.length ? Math.max(...buckets.map(b => b.total)) : 0;
+      const avg = buckets.length ? (buckets.reduce((s, b) => s + b.total, 0) / buckets.length).toFixed(1) : "0";
+      document.getElementById(`${prefix}MetaLine`).textContent = prev
+        ? `Prev (${prev.label}): ${prev.total} • Avg/${unitLabel}: ${avg} • Peak: ${peak}`
+        : `Periods: ${buckets.length} • Avg/${unitLabel}: ${avg} • Peak: ${peak}`;
+
+      updateChart(canvasId, "line", {
+        labels: buckets.map(b => b.label),
+        datasets: [
+          {
+            label: "Logged",
+            data: buckets.map(b => b.total),
+            borderColor: "#38bdf8",
+            backgroundColor: (ctx) => {
+              const { chart } = ctx;
+              const { ctx: c, chartArea } = chart;
+              if (!chartArea) return "rgba(56, 189, 248, 0.14)";
+              const g = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+              g.addColorStop(0, "rgba(56, 189, 248, 0.28)");
+              g.addColorStop(1, "rgba(56, 189, 248, 0.01)");
+              return g;
+            },
+            fill: true,
+            tension: 0.3,
+            borderWidth: 2,
+            pointRadius: buckets.length <= 16 ? 3 : 1.5,
+            pointHoverRadius: 5,
+            pointBackgroundColor: "#38bdf8"
+          },
+          {
+            label: "Resolved",
+            data: buckets.map(b => b.resolved),
+            borderColor: "#10b981",
+            borderWidth: 1.75,
+            borderDash: [4, 3],
+            tension: 0.3,
+            fill: false,
+            pointRadius: buckets.length <= 16 ? 2.5 : 0,
+            pointHoverRadius: 4,
+            pointBackgroundColor: "#10b981"
+          }
+        ]
+      }, {
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            mode: "index",
+            intersect: false,
+            callbacks: {
+              title: (items) => items.length && buckets[items[0].dataIndex] ? buckets[items[0].dataIndex].fullLabel : "",
+              afterBody: (items) => {
+                if (!items.length) return [];
+                const b = buckets[items[0].dataIndex];
+                if (!b || items[0].dataIndex === 0) return [];
+                const sign = b.delta > 0 ? "+" : "";
+                return [`Δ vs prev: ${sign}${b.delta} issues`];
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: "#94a3b8", font: { size: 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 6 },
+            grid: { display: false }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: { color: "#94a3b8", font: { size: 10 }, precision: 0, maxTicksLimit: 4 },
+            grid: { color: "rgba(51, 65, 85, 0.35)" }
+          }
+        }
+      });
+    }
+
+    function buildChartNarratives(dataset, sc) {
+      const granLabels = { day: "Daily", week: "Weekly", month: "Monthly" };
+      const granName = granLabels[currentGranularity];
+      const dayBuckets = aggregateByGranularity(dataset, "day");
+      const weekBuckets = aggregateByGranularity(dataset, "week");
+      const monthBuckets = aggregateByGranularity(dataset, "month");
+      const activeBuckets = currentGranularity === "week" ? weekBuckets : currentGranularity === "month" ? monthBuckets : dayBuckets;
+
+      const total = dataset.length;
+      const resolved = dataset.filter(i => i.status === "Resolved").length;
+      const inProg = dataset.filter(i => i.status === "In Progress").length;
+      const unresolved = dataset.filter(i => i.status === "Unresolved").length;
+      const openTotal = inProg + unresolved;
+      const resRate = total ? ((resolved / total) * 100).toFixed(1) : "100.0";
+      const p1 = dataset.filter(i => i.severity === "P1").length;
+      const p2 = dataset.filter(i => i.severity === "P2").length;
+      const p3 = dataset.filter(i => i.severity === "P3").length;
+      const p4 = dataset.filter(i => i.severity === "P4").length;
+
+      const peakBucket = activeBuckets.length
+        ? activeBuckets.reduce((best, b) => (b.total > best.total ? b : best), activeBuckets[0])
+        : null;
+      const latestBucket = activeBuckets.length ? activeBuckets[activeBuckets.length - 1] : null;
+      const prevBucket = activeBuckets.length > 1 ? activeBuckets[activeBuckets.length - 2] : null;
+      const deltaStr = latestBucket && prevBucket
+        ? `${latestBucket.delta > 0 ? "+" : ""}${latestBucket.delta} vs ${prevBucket.label}`
+        : "baseline period";
+
+      const dayPeak = dayBuckets.length ? dayBuckets.reduce((a, b) => (b.total > a.total ? b : a), dayBuckets[0]) : null;
+      const weekPeak = weekBuckets.length ? weekBuckets.reduce((a, b) => (b.total > a.total ? b : a), weekBuckets[0]) : null;
+      const monthLatest = monthBuckets.length ? monthBuckets[monthBuckets.length - 1] : null;
+
+      const winLabels = ["W1 (07:30-12:30 AEDT)", "W2 (12:30-18:00 AEDT)", "W3 (18:00-22:00 AEDT)", "W4 (22:00-04:00 AEDT)", "W5 (04:00-07:30 AEDT)"];
+      const winCounts = winLabels.map((w, idx) => ({ id: `W${idx + 1}`, count: dataset.filter(i => i.window === w).length }));
+      const topWin = winCounts.reduce((a, b) => (b.count > a.count ? b : a), winCounts[0]);
+
+      const respPct = total ? ((dataset.filter(i => i.respMet === "Yes").length / total) * 100).toFixed(1) : "100.0";
+      const restEl = dataset.filter(i => i.restMet && i.restMet !== "N/A");
+      const restPct = restEl.length ? ((restEl.filter(i => i.restMet === "Yes").length / restEl.length) * 100).toFixed(1) : "100.0";
+      const restTimes = dataset.filter(i => i.restMin !== "" && i.restMin != null && !isNaN(Number(i.restMin))).map(i => Number(i.restMin));
+      const avgRest = restTimes.length ? Math.round(restTimes.reduce((s, n) => s + n, 0) / restTimes.length) : null;
+
+      return {
+        trendDaySpark: `Tracks daily incident intake vs. resolved volume (Sydney AEDT). ${dayPeak ? `Peak day: ${dayPeak.fullLabel} (${dayPeak.total} issues). ` : ""}Supports Stage A/B shift handover and P3 Daily Digest monitoring.`,
+        trendWeekSpark: `Tracks ISO-week volume & burn-down. ${weekPeak ? `Peak week: ${weekPeak.fullLabel} (${weekPeak.total} issues). ` : ""}Reviewed in the 30-min Weekly Service Sync with Josh Wong & Elliot Scali to spot repeat issues and post-release spikes.`,
+        trendMonthSpark: `Tracks Sydney calendar-month intake & resolution feeding Schedule 1 Monthly Scorecard (${monthLatest ? `${monthLatest.label}: ${monthLatest.total} logged, ${monthLatest.resolved} resolved` : "no data"}). Dec 2026 is scored with zero grace period.`,
+        trendVolumeLineChart: `Shows ${granName.toLowerCase()} intake (${total} total logged), resolution (${resolved} resolved, ${resRate}% closure rate), and remaining open load (${openTotal} open). ${latestBucket ? `Latest period (${latestBucket.label}): ${latestBucket.total} logged (${deltaStr}).` : ""} Helps verify whether support capacity keeps pace with release/peak traffic.`,
+        deltaChangeChart: `Highlights period-over-period spikes (+Δ red) vs. stabilization (-Δ green) alongside Resolution Rate %. ${peakBucket ? `Highest intake occurred in ${peakBucket.fullLabel} (${peakBucket.total} issues). ` : ""}Post-release spikes guide Weekly Release Reviews and Store FAQ / ERP (Distrib) triage improvements.`,
+        severityLineChart: `Splits ${granName.toLowerCase()} volume by Annex 7 severity: P1 Critical (${p1}; 15m resp / 2h restore 24/7), P2 High (${p2}; 30m / 4h staffed), P3 Medium (${p3}; 4 bus hrs / 2 bus days), P4 Low (${p4}; 1 bus day / backlog). P1/P2 alerts require mandatory PIR drafts within 3 business days.`,
+        slaTrendLineChart: `Monitors Response SLA (${respPct}% overall) vs. Average Restore Time (${avgRest !== null ? `${avgRest}m avg` : "N/A"}). Per Annex 7 §4.2, Restore clocks pause only on logged iCube/3rd-party waits, while Response and 30m/2h Slack updates never pause. P1/P2 misses incur 5% monthly fee credit each (20% cap).`,
+        dailyChart: `Stacked severity breakdown across Better Stack, AWS CloudWatch, Slack (#nickscali-infra-alerts, #kyanon-nickscali), and Jira (WWS, OP, WDP). Schedule 1 Measure #7 requires ≥95% of incidents and alerts to have a raised Jira ticket.`,
+        slaChart: `Compares live attainment against Schedule 1 Green targets: Alert Ack ≤5m (${sc.ackPct.toFixed(1)}% vs ≥95%), Response (${respPct}% vs 100%), Restore (${restPct}% vs 100%), On-Time Updates (${sc.updPct.toFixed(1)}% vs ≥90%), Jira Logged (${sc.jiraPct.toFixed(1)}% vs ≥95%). Overall rating = worst of Measures 1–7 (${sc.overall}).`,
+        windowChart: `Shows issue distribution across the 5 contractual Sydney AEDT ↔ GMT+7 shifts (highest load: ${topWin.id} with ${topWin.count} issues). W1 (07:30–12:30) & W5 (04:00–07:30) weekdays are P1 On-Call Only; W2–W4 and weekends (07:30–04:00) are Staffed All Priorities; peak trading weekends enforce a Release Freeze without Client approval.`,
+        statusChart: `Current operational split: ${resolved} Resolved (${resRate}%), ${inProg} In Progress, and ${unresolved} Unresolved. Open items are actively triaged across Website/WebHub (WWS), Ops/Pipeline (OP), and ERP/D3 (Distrib), with action items tracked under Jira label pir-action.`
+      };
+    }
+
+    function renderCharts(sc) {
+      const dataset = getChartDataset();
+      const granLabels = { day: "Daily", week: "Weekly", month: "Monthly" };
+      const granName = granLabels[currentGranularity];
+      const buckets = aggregateByGranularity(dataset, currentGranularity);
+
+      document.getElementById("chartScopeSummary").textContent =
+        `Scope: ${chartScope === "filtered" ? `Filtered View (${dataset.length})` : `All Logged Issues (${dataset.length})`} • ${buckets.length} ${currentGranularity}(s)`;
+
+      // Top 3-Horizon Line Strip (always renders Day, Week, Month simultaneously)
+      renderTrendHorizonCard(dataset, "day", "day", "day", "trendDaySpark");
+      renderTrendHorizonCard(dataset, "week", "week", "wk", "trendWeekSpark");
+      renderTrendHorizonCard(dataset, "month", "month", "mo", "trendMonthSpark");
+
+      // Update dynamic chart headings
+      document.getElementById("trendVolumeTitle").textContent = `Issue Volume & Resolution Line Trend — ${granName}`;
+      document.getElementById("deltaChangeTitle").textContent = `Period-over-Period Increase / Decrease (Δ) & Resolution % — ${granName}`;
+      document.getElementById("severityLineTitle").textContent = `Severity Trend Lines (P1–P4) — ${granName}`;
+      document.getElementById("slaTrendTitle").textContent = `SLA Response % & Avg Restore Time — ${granName}`;
+      document.getElementById("dailyChartTitle").textContent = `Issue Detection Volume by Severity — ${granName}`;
+
+      const labels = buckets.map(b => b.label);
+
+      // 1. Line Chart: Logged vs Resolved vs Open
+      updateChart("trendVolumeLineChart", "line", {
+        labels,
+        datasets: [
+          {
+            label: "Total Logged",
+            data: buckets.map(b => b.total),
+            borderColor: "#38bdf8",
+            backgroundColor: (ctx) => {
+              const { chart } = ctx;
+              const { ctx: c, chartArea } = chart;
+              if (!chartArea) return "rgba(56, 189, 248, 0.14)";
+              const g = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+              g.addColorStop(0, "rgba(56, 189, 248, 0.30)");
+              g.addColorStop(1, "rgba(56, 189, 248, 0.02)");
+              return g;
+            },
+            fill: true,
+            tension: 0.28,
+            borderWidth: 2.5,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            pointBackgroundColor: "#38bdf8"
+          },
+          {
+            label: "Resolved",
+            data: buckets.map(b => b.resolved),
+            borderColor: "#10b981",
+            backgroundColor: "rgba(16, 185, 129, 0.12)",
+            fill: false,
+            tension: 0.28,
+            borderWidth: 2.2,
+            pointRadius: 3.5,
+            pointHoverRadius: 6,
+            pointBackgroundColor: "#10b981"
+          },
+          {
+            label: "Open / Unresolved + In Progress",
+            data: buckets.map(b => b.open),
+            borderColor: "#ef4444",
+            borderDash: [5, 4],
+            fill: false,
+            tension: 0.28,
+            borderWidth: 2,
+            pointStyle: "rectRot",
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            pointBackgroundColor: "#ef4444"
+          }
+        ]
+      }, {
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { labels: { color: "#cbd5e1", font: { size: 11 } } },
+          tooltip: {
+            callbacks: {
+              title: (items) => items.length && buckets[items[0].dataIndex] ? buckets[items[0].dataIndex].fullLabel : "",
+              afterBody: (items) => {
+                if (!items.length) return [];
+                const idx = items[0].dataIndex;
+                const b = buckets[idx];
+                if (!b) return [];
+                const lines = [];
+                if (idx > 0) {
+                  const sign = b.delta > 0 ? "▲ +" : b.delta < 0 ? "▼ " : "— ";
+                  const pct = b.deltaPct !== null ? ` (${b.delta > 0 ? "+" : ""}${b.deltaPct.toFixed(1)}%)` : "";
+                  lines.push(`Change vs prev: ${sign}${b.delta}${pct}`);
+                }
+                if (b.resRate !== null) lines.push(`Resolution rate: ${b.resRate}%`);
+                return lines;
+              }
+            }
+          }
+        },
+        scales: {
+          x: { ticks: { color: "#94a3b8", maxRotation: 35, autoSkip: true }, grid: { color: "rgba(51, 65, 85, 0.25)" } },
+          y: { beginAtZero: true, ticks: { precision: 0, color: "#94a3b8" }, grid: { color: "rgba(51, 65, 85, 0.35)" } }
+        }
+      });
+
+      // 2. Combo Bar + Line Chart: Period-over-Period Δ (Increase/Decrease) & Resolution Rate %
+      updateChart("deltaChangeChart", "bar", {
+        labels,
+        datasets: [
+          {
+            type: "bar",
+            label: "Δ vs Prev Period (+ Increase / - Decrease)",
+            data: buckets.map((b, idx) => idx === 0 ? 0 : b.delta),
+            backgroundColor: buckets.map((b, idx) => {
+              if (idx === 0 || b.delta === 0) return "rgba(148, 163, 184, 0.45)";
+              return b.delta > 0 ? "rgba(239, 68, 68, 0.80)" : "rgba(16, 185, 129, 0.80)";
+            }),
+            borderColor: buckets.map((b, idx) => {
+              if (idx === 0 || b.delta === 0) return "#94a3b8";
+              return b.delta > 0 ? "#ef4444" : "#10b981";
+            }),
+            borderWidth: 1,
+            borderRadius: 4,
+            yAxisID: "y"
+          },
+          {
+            type: "line",
+            label: "Resolution Rate (%)",
+            data: buckets.map(b => b.resRate),
+            borderColor: "#f59e0b",
+            backgroundColor: "#f59e0b",
+            borderWidth: 2,
+            tension: 0.25,
+            spanGaps: true,
+            pointRadius: 3.5,
+            pointHoverRadius: 5,
+            yAxisID: "y1"
+          }
+        ]
+      }, {
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: { ticks: { color: "#94a3b8", maxRotation: 35, autoSkip: true }, grid: { color: "rgba(51, 65, 85, 0.25)" } },
+          y: {
+            position: "left",
+            ticks: {
+              color: "#94a3b8",
+              precision: 0,
+              callback: (v) => (v > 0 ? `+${v}` : `${v}`)
+            },
+            grid: { color: "rgba(51, 65, 85, 0.35)" },
+            title: { display: true, text: "Δ Issues", color: "#94a3b8", font: { size: 10 } }
+          },
+          y1: {
+            position: "right",
+            min: 0,
+            max: 105,
+            grid: { drawOnChartArea: false },
+            ticks: { color: "#f59e0b", callback: (v) => `${v}%` },
+            title: { display: true, text: "Resolved %", color: "#f59e0b", font: { size: 10 } }
+          }
+        }
+      });
+
+      // 3. Multi-Line Chart: Severity Trend Lines (P1-P4)
+      updateChart("severityLineChart", "line", {
+        labels,
+        datasets: [
+          { label: "P1 Critical", data: buckets.map(b => b.p1), borderColor: "#ef4444", backgroundColor: "#ef4444", borderWidth: 2.2, tension: 0.25, pointRadius: 3.5 },
+          { label: "P2 High", data: buckets.map(b => b.p2), borderColor: "#f59e0b", backgroundColor: "#f59e0b", borderWidth: 2, tension: 0.25, pointRadius: 3.5 },
+          { label: "P3 Medium", data: buckets.map(b => b.p3), borderColor: "#38bdf8", backgroundColor: "#38bdf8", borderWidth: 2, tension: 0.25, pointRadius: 3.5 },
+          { label: "P4 Low", data: buckets.map(b => b.p4), borderColor: "#a78bfa", backgroundColor: "#a78bfa", borderWidth: 2, tension: 0.25, pointRadius: 3.5 }
+        ]
+      }, {
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: { ticks: { color: "#94a3b8", maxRotation: 35, autoSkip: true }, grid: { color: "rgba(51, 65, 85, 0.25)" } },
+          y: { beginAtZero: true, ticks: { precision: 0, color: "#94a3b8" }, grid: { color: "rgba(51, 65, 85, 0.35)" } }
+        }
+      });
+
+      // 4. Dual-Axis Line Chart: SLA Response % & Avg Restore Time (min)
+      updateChart("slaTrendLineChart", "line", {
+        labels,
+        datasets: [
+          {
+            label: "Response SLA Met (%)",
+            data: buckets.map(b => b.slaRespPct),
+            borderColor: "#10b981",
+            backgroundColor: "rgba(16, 185, 129, 0.14)",
+            fill: true,
+            tension: 0.25,
+            spanGaps: true,
+            borderWidth: 2.2,
+            pointRadius: 3.5,
+            yAxisID: "y"
+          },
+          {
+            label: "Avg Restore Time (min)",
+            data: buckets.map(b => b.avgRestMin),
+            borderColor: "#a78bfa",
+            backgroundColor: "#a78bfa",
+            borderDash: [4, 3],
+            fill: false,
+            tension: 0.25,
+            spanGaps: true,
+            borderWidth: 2,
+            pointRadius: 3.5,
+            yAxisID: "y1"
+          }
+        ]
+      }, {
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: { ticks: { color: "#94a3b8", maxRotation: 35, autoSkip: true }, grid: { color: "rgba(51, 65, 85, 0.25)" } },
+          y: {
+            position: "left",
+            min: 0,
+            max: 105,
+            ticks: { color: "#10b981", callback: (v) => `${v}%` },
+            grid: { color: "rgba(51, 65, 85, 0.35)" }
+          },
+          y1: {
+            position: "right",
+            beginAtZero: true,
+            grid: { drawOnChartArea: false },
+            ticks: { color: "#a78bfa", callback: (v) => `${v}m` }
+          }
+        }
+      });
+
+      // 5. Stacked Bar: Issue Detection Volume by Severity (follows active granularity!)
+      updateChart("dailyChart", "bar", {
+        labels,
+        datasets: [
+          { label: "P1 Critical", data: buckets.map(b => b.p1), backgroundColor: "#ef4444" },
+          { label: "P2 High", data: buckets.map(b => b.p2), backgroundColor: "#f59e0b" },
+          { label: "P3 Medium", data: buckets.map(b => b.p3), backgroundColor: "#38bdf8" },
+          { label: "P4 Low", data: buckets.map(b => b.p4), backgroundColor: "#a78bfa" }
+        ]
+      }, { scales: { x: { stacked: true, ticks: { color: "#94a3b8", maxRotation: 35, autoSkip: true } }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: "#94a3b8" } } } });
+
+      // 6. SLA Attainment vs Target
+      const respPct = dataset.length ? (dataset.filter(i => i.respMet === "Yes").length / dataset.length) * 100 : 100;
+      const restEl = dataset.filter(i => i.restMet && i.restMet !== "N/A");
       const restPct = restEl.length ? (restEl.filter(i => i.restMet === "Yes").length / restEl.length) * 100 : 100;
       updateChart("slaChart", "bar", {
         labels: ["Alert Ack ≤5m", "Response SLA", "Restore SLA", "Updates On Time", "Jira Logged"],
@@ -1009,24 +2537,24 @@
         ]
       }, { scales: { y: { min: 0, max: 105, ticks: { color: "#94a3b8" } }, x: { ticks: { color: "#94a3b8" } } } });
 
-      // 3. Coverage Window Distribution
+      // 7. Coverage Window Distribution
       const winLabels = ["W1 (07:30-12:30 AEDT)", "W2 (12:30-18:00 AEDT)", "W3 (18:00-22:00 AEDT)", "W4 (22:00-04:00 AEDT)", "W5 (04:00-07:30 AEDT)"];
       updateChart("windowChart", "bar", {
         labels: ["W1 07:30–12:30", "W2 12:30–18:00", "W3 18:00–22:00", "W4 22:00–04:00", "W5 04:00–07:30"],
         datasets: [
-          { label: "Unresolved / In Progress", data: winLabels.map(w => issues.filter(i => i.window === w && i.status !== "Resolved").length), backgroundColor: "#f59e0b" },
-          { label: "Resolved", data: winLabels.map(w => issues.filter(i => i.window === w && i.status === "Resolved").length), backgroundColor: "#10b981" }
+          { label: "Unresolved / In Progress", data: winLabels.map(w => dataset.filter(i => i.window === w && i.status !== "Resolved").length), backgroundColor: "#f59e0b" },
+          { label: "Resolved", data: winLabels.map(w => dataset.filter(i => i.window === w && i.status === "Resolved").length), backgroundColor: "#10b981" }
         ]
-      }, { scales: { x: { stacked: true, ticks: { color: "#94a3b8" } }, y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1, color: "#94a3b8" } } } });
+      }, { scales: { x: { stacked: true, ticks: { color: "#94a3b8" } }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: "#94a3b8" } } } });
 
-      // 4. Status Doughnut
+      // 8. Status Doughnut
       updateChart("statusChart", "doughnut", {
         labels: ["Unresolved", "In Progress", "Resolved"],
         datasets: [{
           data: [
-            issues.filter(i => i.status === "Unresolved").length,
-            issues.filter(i => i.status === "In Progress").length,
-            issues.filter(i => i.status === "Resolved").length
+            dataset.filter(i => i.status === "Unresolved").length,
+            dataset.filter(i => i.status === "In Progress").length,
+            dataset.filter(i => i.status === "Resolved").length
           ],
           backgroundColor: ["#ef4444", "#f59e0b", "#10b981"],
           borderColor: "#162033",
@@ -1037,19 +2565,166 @@
 
     function updateChart(id, type, data, extraOptions = {}) {
       if (charts[id]) charts[id].destroy();
-      const ctx = document.getElementById(id).getContext("2d");
-      charts[id] = new Chart(ctx, {
-        type,
-        data,
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { labels: { color: "#cbd5e1", font: { size: 11 } } }
-          },
-          ...extraOptions
+      const canvas = document.getElementById(id);
+      if (!canvas) return;
+      const wrap = canvas.parentElement;
+      const oldFallback = wrap.querySelector(".svg-offline-chart");
+      if (oldFallback) oldFallback.remove();
+
+      if (typeof Chart === "undefined") {
+        canvas.style.display = "none";
+        wrap.insertAdjacentHTML("beforeend", buildOfflineSvgChart(type, data));
+        syncEmbeddedImgForCanvas(canvas);
+        return;
+      }
+
+      canvas.style.display = embeddedImageMode ? "none" : "block";
+      const ctx = canvas.getContext("2d");
+      const basePlugins = {
+        legend: { labels: { color: "#cbd5e1", font: { size: 11 } } }
+      };
+      const mergedPlugins = {
+        ...basePlugins,
+        ...(extraOptions.plugins || {})
+      };
+      const options = {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: prefersReducedMotion ? false : { duration: 240 },
+        ...extraOptions,
+        plugins: mergedPlugins
+      };
+      charts[id] = new Chart(ctx, { type, data, options });
+      if (embeddedImageMode) {
+        requestAnimationFrame(() => syncEmbeddedImgForCanvas(canvas));
+      } else {
+        const oldImg = wrap.querySelector(".embedded-chart-img");
+        if (oldImg) oldImg.remove();
+      }
+    }
+
+    function buildOfflineSvgChart(type, data) {
+      const labels = data.labels || [];
+      const dsList = data.datasets || [];
+      const w = 520, h = 210, padL = 34, padR = 14, padT = 16, padB = 28;
+      const innerW = w - padL - padR, innerH = h - padT - padB;
+      const allVals = dsList.flatMap(d => (d.data || []).map(v => (v == null || isNaN(v)) ? 0 : Number(v)));
+      const maxVal = Math.max(1, ...allVals);
+      const minVal = Math.min(0, ...allVals);
+      const range = Math.max(1, maxVal - minVal);
+      const xAt = (i) => labels.length <= 1 ? padL + innerW / 2 : padL + (i / (labels.length - 1)) * innerW;
+      const yAt = (v) => padT + innerH - (((v - minVal) / range) * innerH);
+
+      let body = `<line x1="${padL}" y1="${yAt(0)}" x2="${w - padR}" y2="${yAt(0)}" stroke="#334155" stroke-width="1"/>`;
+      dsList.forEach((ds, di) => {
+        const color = Array.isArray(ds.borderColor) ? ds.borderColor[0] : (ds.borderColor || (Array.isArray(ds.backgroundColor) ? ds.backgroundColor[0] : ds.backgroundColor) || "#38bdf8");
+        const pts = (ds.data || []).map((v, i) => ({ x: xAt(i), y: yAt(v == null ? 0 : Number(v)), v: v == null ? 0 : Number(v) }));
+        if (type === "bar" && ds.type !== "line") {
+          const bw = Math.max(4, Math.min(18, (innerW / Math.max(1, labels.length)) * 0.6));
+          pts.forEach((p, idx) => {
+            const c = Array.isArray(ds.backgroundColor) ? (ds.backgroundColor[idx] || color) : color;
+            const y0 = yAt(0);
+            const top = Math.min(p.y, y0);
+            const bh = Math.max(1, Math.abs(y0 - p.y));
+            body += `<rect x="${(p.x - bw / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${c}" rx="2"/>`;
+          });
+        } else {
+          const d = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+          if (d) body += `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.2"/>`;
+          pts.forEach(p => { body += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.8" fill="${color}"/>`; });
         }
       });
+      const step = Math.max(1, Math.ceil(labels.length / 6));
+      labels.forEach((lbl, i) => {
+        if (i % step === 0 || i === labels.length - 1) {
+          body += `<text x="${xAt(i).toFixed(1)}" y="${h - 8}" text-anchor="middle" fill="#94a3b8" font-size="9">${escapeHtml(lbl)}</text>`;
+        }
+      });
+      return `<svg class="svg-offline-chart" role="img" aria-label="Offline inline chart" viewBox="0 0 ${w} ${h}" style="width:100%;height:100%;display:block;">${body}</svg>`;
+    }
+
+    function getChartImageDataUrl(canvasId) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return "";
+      const wrap = canvas.parentElement;
+      const svgFallback = wrap ? wrap.querySelector(".svg-offline-chart") : null;
+      if (svgFallback) {
+        const xml = new XMLSerializer().serializeToString(svgFallback);
+        return "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(xml)));
+      }
+      if (!canvas.width || !canvas.height) return "";
+      const out = document.createElement("canvas");
+      out.width = canvas.width;
+      out.height = canvas.height;
+      const octx = out.getContext("2d");
+      octx.fillStyle = "#162033";
+      octx.fillRect(0, 0, out.width, out.height);
+      octx.drawImage(canvas, 0, 0);
+      return out.toDataURL("image/png");
+    }
+
+    function syncEmbeddedImgForCanvas(canvas) {
+      const wrap = canvas.parentElement;
+      if (!wrap) return;
+      let img = wrap.querySelector(".embedded-chart-img");
+      if (!embeddedImageMode) {
+        if (img) img.remove();
+        if (typeof Chart !== "undefined") canvas.style.display = "block";
+        return;
+      }
+      const dataUrl = getChartImageDataUrl(canvas.id);
+      if (!dataUrl) return;
+      if (!img) {
+        img = document.createElement("img");
+        img.className = "embedded-chart-img";
+        img.alt = `Embedded Chart ${canvas.id}`;
+        wrap.appendChild(img);
+      }
+      img.src = dataUrl;
+      canvas.style.display = "none";
+    }
+
+    function toggleEmbeddedImageMode() {
+      embeddedImageMode = !embeddedImageMode;
+      const btn = document.getElementById("toggleImgModeBtn");
+      if (btn) btn.setAttribute("aria-pressed", String(embeddedImageMode));
+      document.querySelectorAll(".spark-wrap canvas, .chart-wrap canvas").forEach(c => syncEmbeddedImgForCanvas(c));
+      showToast(embeddedImageMode
+        ? "Switched all charts to direct Base64 <img> snapshots (right-click to copy or save)"
+        : "Switched back to interactive Canvas charts");
+    }
+
+    function downloadChartPng(canvasId, slug) {
+      const dataUrl = getChartImageDataUrl(canvasId);
+      if (!dataUrl) { showToast("No chart data available to export."); return; }
+      const ext = dataUrl.startsWith("data:image/svg+xml") ? "svg" : "png";
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `Nick_Scali_${slug}_${currentGranularity}_${new Date().toISOString().slice(0, 10)}.${ext}`;
+      a.click();
+      showToast(`Downloaded ${slug}.${ext}`);
+    }
+
+    function getAllChartSnapshots() {
+      const dataset = getChartDataset();
+      const sc = computeScorecard(dataset);
+      const narratives = buildChartNarratives(dataset, sc);
+      const specs = [
+        { id: "trendDaySpark", title: "Daily Trend" },
+        { id: "trendWeekSpark", title: "Weekly Trend" },
+        { id: "trendMonthSpark", title: "Monthly Trend" },
+        { id: "trendVolumeLineChart", title: document.getElementById("trendVolumeTitle").textContent },
+        { id: "deltaChangeChart", title: document.getElementById("deltaChangeTitle").textContent },
+        { id: "severityLineChart", title: document.getElementById("severityLineTitle").textContent },
+        { id: "slaTrendLineChart", title: document.getElementById("slaTrendTitle").textContent },
+        { id: "dailyChart", title: document.getElementById("dailyChartTitle").textContent },
+        { id: "slaChart", title: "SLA Attainment vs. Annex 7 Targets (%)" },
+        { id: "windowChart", title: "Coverage Window Distribution (Sydney AEDT ↔ GMT+7)" },
+        { id: "statusChart", title: "Issue Resolution Status & Systems in Scope" }
+      ];
+      return specs
+        .map(s => ({ ...s, dataUrl: getChartImageDataUrl(s.id), caption: narratives[s.id] || "" }))
+        .filter(s => s.dataUrl);
     }
 
     function renderIssueTable() {
@@ -1232,6 +2907,7 @@
       document.getElementById("cfgPirUrl").value = config.pirUrl;
       document.getElementById("cfgWebAppUrl").value = config.webAppUrl || "";
       document.getElementById("cfgCsvUrl").value = config.publishedCsvUrl || "";
+      updateLogoSettingsPreview();
       document.getElementById("settingsModal").classList.add("open");
     }
 
@@ -1252,76 +2928,151 @@
       document.getElementById(id).classList.remove("open");
     }
 
-    function openImportModal() {
-      document.getElementById("pasteSheetArea").value = "";
-      document.getElementById("csvFileInput").value = "";
-      document.getElementById("importModal").classList.add("open");
-    }
-
-    function handleCsvFileUpload(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = ev => {
-        document.getElementById("pasteSheetArea").value = ev.target.result;
-        importFromPastedText();
-      };
-      reader.readAsText(file);
-    }
-
-    function importFromPastedText() {
-      const raw = document.getElementById("pasteSheetArea").value.trim();
-      if (!raw) { showToast("Please paste Sheet rows or choose a CSV file first."); return; }
-      const isTsv = raw.includes("\t") && (raw.split("\n")[0].split("\t").length >= 10);
-      const rows = isTsv ? raw.split(/\r?\n/).map(line => line.split("\t")) : parseCsv(raw);
-      const dataRows = (rows[0] && String(rows[0][0]).toLowerCase().includes("detected_date")) ? rows.slice(1) : rows;
-      const imported = mapRowsToIssues(dataRows);
-      if (!imported.length) {
-        showToast("Could not parse valid rows. Copy full rows from Incident_And_Issue_Log (cols A–V).");
+    function openWebAppInTab(triggerJiraSync = false) {
+      const rawUrl = (document.getElementById("cfgWebAppUrl")?.value || config.webAppUrl || "").trim();
+      if (!rawUrl) {
+        openSettingsModal();
+        showToast("Please paste your Apps Script Web App URL (/exec) in Settings first.");
         return;
       }
-      issues = imported;
-      persistIssues();
-      const pill = document.getElementById("syncPill");
-      pill.textContent = `Imported ${imported.length} rows`;
-      pill.className = "sync-pill live";
-      closeModal("importModal");
-      renderAll();
-      showToast(`Imported ${imported.length} issues into Dashboard!`);
+      const sep = rawUrl.includes("?") ? "&" : "?";
+      const targetUrl = triggerJiraSync ? `${rawUrl}${sep}action=sync` : rawUrl;
+      window.open(targetUrl, "_blank", "noopener");
+      showToast("Opened Web App URL in a new tab.");
+    }
+
+    function fetchViaJsonp(url, timeoutMs = 20000) {
+      return new Promise((resolve, reject) => {
+        const cbName = `__nsJsonp_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+        const sep = url.includes("?") ? "&" : "?";
+        const script = document.createElement("script");
+        let done = false;
+        const cleanup = () => {
+          if (script.parentNode) script.parentNode.removeChild(script);
+          try { delete window[cbName]; } catch { window[cbName] = undefined; }
+        };
+        const timer = setTimeout(() => {
+          if (done) return;
+          done = true;
+          cleanup();
+          reject(new Error("JSONP timeout or blocked by Google Workspace login"));
+        }, timeoutMs);
+        window[cbName] = (payload) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          cleanup();
+          resolve(payload);
+        };
+        script.onerror = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          cleanup();
+          reject(new Error("Workspace/Auth blocked cross-origin access (deploy Web App as 'Anyone')"));
+        };
+        script.src = `${url}${sep}callback=${encodeURIComponent(cbName)}&_ts=${Date.now()}`;
+        document.head.appendChild(script);
+      });
+    }
+
+    function fetchGvizViaJsonp(sheetId, timeoutMs = 12000) {
+      return new Promise((resolve, reject) => {
+        const cbName = `__nsGviz_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+        const script = document.createElement("script");
+        let done = false;
+        const cleanup = () => {
+          if (script.parentNode) script.parentNode.removeChild(script);
+          try { delete window[cbName]; } catch { window[cbName] = undefined; }
+        };
+        const timer = setTimeout(() => {
+          if (done) return;
+          done = true;
+          cleanup();
+          reject(new Error("Google Sheet private or timeout"));
+        }, timeoutMs);
+        window[cbName] = (parsed) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          cleanup();
+          resolve(parsed);
+        };
+        script.onerror = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          cleanup();
+          reject(new Error("Sheet private / auth required"));
+        };
+        script.src = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=${encodeURIComponent(`out:json;responseHandler:${cbName}`)}&sheet=Incident_And_Issue_Log&_ts=${Date.now()}`;
+        document.head.appendChild(script);
+      });
+    }
+
+    function normalizeSeverityCode(priorityName) {
+      const p = String(priorityName || "").toLowerCase().trim();
+      if (/\bp1\b/.test(p)) return "P1";
+      if (/\bp2\b/.test(p)) return "P2";
+      if (/\bp3\b/.test(p)) return "P3";
+      if (/\bp4\b/.test(p)) return "P4";
+      if (p.includes("critical") || p.includes("highest") || p.includes("high") || p.includes("blocker")) return "P1";
+      if (p.includes("medium")) return "P2";
+      if (p.includes("lowest")) return "P4";
+      if (p.includes("low")) return "P3";
+      return "P4";
     }
 
     function mapRowsToIssues(rows) {
-      return rows.filter(r => r[0] && r[1]).map(r => ({
-        date: String(r[0]).trim(), key: String(r[1]).trim(),
-        source: String(r[4] || "").trim(), system: String(r[5] || "").trim(),
-        severity: String(r[6] || "P3").trim(), tier: String(r[7] || "L1").trim(),
-        status: String(r[8] || "Unresolved").trim(),
-        window: String(r[9] || "W2 (12:30-18:00 AEDT)").trim(),
-        cadence: String(r[10] || "Daily (P3)").trim(),
-        ackMin: r[11] === "" || r[11] == null ? "" : Number(r[11]),
-        respMin: r[12] === "" || r[12] == null ? "" : Number(r[12]),
-        restMin: r[13] === "" || r[13] == null ? "" : Number(r[13]),
-        pauseMin: Number(r[14] || 0),
-        ackMet: String(r[15] || "Yes").trim(), respMet: String(r[16] || "Yes").trim(),
-        restMet: String(r[17] || "N/A").trim(), updMet: String(r[18] || "Yes").trim(),
-        pir: String(r[19] || "Not Required").trim(), assignee: String(r[20] || "").trim(),
-        summary: String(r[21] || "").trim()
-      }));
+      return rows.filter(r => r[0] && r[1]).map(r => {
+        const severity = normalizeSeverityCode(r[6] || "P3");
+        const cadenceMap = { P1: "30m (P1)", P2: "2h (P2)", P3: "Daily (P3)", P4: "Weekly (P4)" };
+        return {
+          date: String(r[0]).trim(), key: String(r[1]).trim(),
+          source: String(r[4] || "").trim(), system: String(r[5] || "").trim(),
+          severity, tier: String(r[7] || "L1").trim(),
+          status: String(r[8] || "Unresolved").trim(),
+          window: String(r[9] || "W2 (12:30-18:00 AEDT)").trim(),
+          cadence: String(r[10] || cadenceMap[severity] || "Daily (P3)").trim(),
+          ackMin: r[11] === "" || r[11] == null ? "" : Number(r[11]),
+          respMin: r[12] === "" || r[12] == null ? "" : Number(r[12]),
+          restMin: r[13] === "" || r[13] == null ? "" : Number(r[13]),
+          pauseMin: Number(r[14] || 0),
+          ackMet: String(r[15] || "Yes").trim(), respMet: String(r[16] || "Yes").trim(),
+          restMet: String(r[17] || "N/A").trim(), updMet: String(r[18] || "Yes").trim(),
+          pir: String(r[19] || "Not Required").trim(), assignee: String(r[20] || "").trim(),
+          summary: String(r[21] || "").trim()
+        };
+      });
     }
 
     async function syncFromGoogleSheet(triggerJiraSync = false) {
       const pill = document.getElementById("syncPill");
       try {
         let rows = [];
-        if (config.webAppUrl) {
+        const webAppUrl = (config.webAppUrl || "").trim();
+        if (webAppUrl) {
+          if (!webAppUrl.includes("/exec")) {
+            throw new Error("Web App URL must end with '/exec' (do not use '/dev' or '/edit')");
+          }
           pill.textContent = triggerJiraSync ? "Syncing Jira → Sheet..." : "Loading from Sheet...";
           pill.className = "sync-pill local";
-          const sep = config.webAppUrl.includes("?") ? "&" : "?";
-          const url = triggerJiraSync ? `${config.webAppUrl}${sep}action=sync` : config.webAppUrl;
-          const res = await fetch(url);
-          if (!res.ok) throw new Error(`Web App HTTP ${res.status}`);
-          const payload = await res.json();
-          if (!payload.ok) throw new Error(payload.error || "Web App returned error");
+          const sep = webAppUrl.includes("?") ? "&" : "?";
+          const url = triggerJiraSync ? `${webAppUrl}${sep}action=sync` : webAppUrl;
+
+          let payload;
+          try {
+            const res = await fetch(url, { method: "GET", redirect: "follow" });
+            if (!res.ok) throw new Error(`Web App HTTP ${res.status}`);
+            const text = await res.text();
+            if (text.trim().startsWith("<")) throw new Error("Web App returned HTML login/auth page instead of JSON");
+            payload = JSON.parse(text);
+          } catch (fetchErr) {
+            // Fallback to JSONP to bypass file:// Origin:null CORS redirect restrictions
+            payload = await fetchViaJsonp(url, triggerJiraSync ? 30000 : 15000);
+          }
+
+          if (!payload || !payload.ok) throw new Error((payload && payload.error) || "Web App returned error");
           if (payload.jiraBaseUrl) {
             config.jiraBaseUrl = payload.jiraBaseUrl;
             localStorage.setItem("nick_scali_cfg_v1", JSON.stringify(config));
@@ -1329,20 +3080,25 @@
           rows = payload.rows || [];
         } else if (triggerJiraSync) {
           openSettingsModal();
-          showToast("Hãy dán Apps Script Web App URL vào Settings để bật 1-Click Sync Jira → Dashboard!");
+          showToast("Please paste your Apps Script Web App URL (/exec) in Settings to enable 1-Click Sync.");
           return;
         } else if (config.publishedCsvUrl) {
-          const res = await fetch(config.publishedCsvUrl);
+          const res = await fetch(config.publishedCsvUrl.trim());
           if (!res.ok) throw new Error("CSV fetch failed");
           const text = await res.text();
           rows = parseCsv(text).slice(1);
         } else {
           const gvizUrl = `https://docs.google.com/spreadsheets/d/${config.sheetId}/gviz/tq?tqx=out:json&sheet=Incident_And_Issue_Log`;
-          const res = await fetch(gvizUrl);
-          if (!res.ok) throw new Error("Sheet not public / auth required");
-          const raw = await res.text();
-          const jsonText = raw.substring(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
-          const parsed = JSON.parse(jsonText);
+          let parsed;
+          try {
+            const res = await fetch(gvizUrl);
+            if (!res.ok) throw new Error("Sheet not public / auth required");
+            const raw = await res.text();
+            const jsonText = raw.substring(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
+            parsed = JSON.parse(jsonText);
+          } catch {
+            parsed = await fetchGvizViaJsonp(config.sheetId);
+          }
           rows = (parsed.table.rows || []).map(r => (r.c || []).map(cell => (cell && (cell.f || cell.v !== null)) ? (cell.v ?? "") : ""));
         }
         const imported = mapRowsToIssues(rows);
@@ -1353,11 +3109,11 @@
         pill.className = "sync-pill live";
         if (triggerJiraSync && currentCadence !== "All") setCadence("All");
         else renderAll();
-        showToast(`Đã đồng bộ ${imported.length} tasks từ Jira → Google Sheet → Dashboard!`);
+        showToast(`Synced ${imported.length} tasks from Jira → Google Sheet → Dashboard`);
       } catch (err) {
-        pill.textContent = "Workspace Private — Use Web App or Import";
+        pill.textContent = "Sync Failed — Check Settings";
         pill.className = "sync-pill local";
-        showToast(`Sync error: ${err.message}. Dùng Apps Script Web App URL (Settings) hoặc '📥 Import / Paste Sheet'.`);
+        showToast(`Sync error: ${err.message}`);
       }
     }
 
@@ -1387,6 +3143,11 @@
       const filtered = getFilteredIssues(false);
       const sc = computeScorecard(issues);
       const nowAedt = new Date().toLocaleString("en-AU", { timeZone: "Australia/Sydney", hour12: false });
+      const total = issues.length;
+      const unresolved = issues.filter(i => i.status === "Unresolved").length;
+      const inProg = issues.filter(i => i.status === "In Progress").length;
+      const resolved = issues.filter(i => i.status === "Resolved").length;
+      const sevCounts = ["P1", "P2", "P3", "P4"].map(s => `${s}: ${issues.filter(i => i.severity === s).length}`).join(" | ");
       const labelMap = {
         "30m": "30-MIN P1 CRITICAL SLACK UPDATE",
         "2h": "2-HOUR P2 HIGH SLACK UPDATE",
@@ -1394,17 +3155,31 @@
         "Weekly": "WEEKLY EXECUTIVE & SCORECARD REPORT",
         "All": "FULL PRODUCTION SUPPORT SUMMARY"
       };
+      const slaRuleMap = {
+        "30m": "P1 SLA (24/7): 5m Alert Ack | 15m Response | 2h Restore | 30m Slack updates (Response & Updates NEVER pause during iCube/3rd-party waits; Josh Wong approves all PROD changes).",
+        "2h": "P2 SLA (Staffed Hours): 30m Response | 4h Restore | 2-bus-day Permanent Fix | 2h Slack updates (SoD: Josh Wong approves PROD changes).",
+        "Daily": "P3 / Daily Ops: 4 Sydney bus hrs Response | 2 bus days Restore | Next-sprint Permanent Fix | Daily shift handover across W1–W5 (AEDT ↔ GMT+7).",
+        "Weekly": "P4 / Executive Governance: Weekly Service Sync, PIR status (<=3 bus days on Confluence template, tracked via 'pir-action'), and Schedule 1 Monthly Scorecard.",
+        "All": "Full Annex 7 Operations Summary: Covers Websites (AU/NZ, Plush, UK), WebHub, CI/CD & AWS Hosting, and 3rd-party integrations (Adyen, ERP/D3, Nosto, Contentful)."
+      };
       const lines = [
-        `[${labelMap[currentCadence]}] Nick Scali × Kyanon Digital`,
+        `[${labelMap[currentCadence]}] Nick Scali × Kyanon Digital (Annex 7)`,
         `Timestamp (Sydney AEDT): ${nowAedt}`,
-        `Scorecard Status: ${sc.overall} | Alert Ack: ${sc.ackPct.toFixed(1)}% | Update SLA: ${sc.updPct.toFixed(1)}% | Credit Exposure: ${sc.creditPct}%`,
-        `Filter Scope: Cadence=${currentCadence}, Status=${currentStatus} (${filtered.length} issues)`,
+        `Rule & Scope: ${slaRuleMap[currentCadence]}`,
+        `Portfolio Totals: ${total} Logged (${unresolved} Unresolved, ${inProg} In Progress, ${resolved} Resolved) | ${sevCounts}`,
+        `Schedule 1 Scorecard: ${sc.overall} | Alert Ack <=5m: ${sc.ackPct.toFixed(1)}% (Target >=95%) | Updates On-Time: ${sc.updPct.toFixed(1)}% (Target >=90%) | Credit Exposure: ${sc.creditPct}% (5%/miss, 20% cap)`,
+        `Escalation (L1->L4): L1 Shift -> L2 Senior DevOps (Tuan Phan <=15m) -> L3 Tech Lead (Tam Le) -> L4 Client (Josh Wong [Tech/SoD], Elliot Scali [Business/Comms], Eitan Schleissner [Major/Security])`,
+        `Filter Scope: Cadence=${currentCadence}, Status=${currentStatus} (${filtered.length} matching issue(s))`,
         `Google Sheet: https://docs.google.com/spreadsheets/d/${config.sheetId}/edit`,
         `------------------------------------------------------------`
       ];
-      filtered.forEach(i => {
-        lines.push(`• [${i.severity}][${i.status}] ${i.key} (${config.jiraBaseUrl}${i.key}) | ${i.system} | ${i.window} | ${i.summary}`);
-      });
+      if (!filtered.length) {
+        lines.push(`No issues match the current filter (Cadence=${currentCadence}, Status=${currentStatus}). Switch Cadence to "All Cadences" to view all ${total} logged tickets.`);
+      } else {
+        filtered.forEach(i => {
+          lines.push(`• [${i.severity}][${i.status}] ${i.key} (${config.jiraBaseUrl}${i.key}) | ${i.system} | ${i.window} | ${i.summary}`);
+        });
+      }
       document.getElementById("reportModalTitle").textContent = labelMap[currentCadence];
       document.getElementById("reportPreview").textContent = lines.join("\n");
       document.getElementById("reportModal").classList.add("open");
@@ -1413,6 +3188,129 @@
     function copyReportText() {
       navigator.clipboard.writeText(document.getElementById("reportPreview").textContent);
       showToast("Cadence report copied to clipboard!");
+    }
+
+    function exportStaticHtmlReport() {
+      const dataset = getChartDataset();
+      const sc = computeScorecard(dataset);
+      const snaps = getAllChartSnapshots();
+      const nowAedt = new Date().toLocaleString("en-AU", { timeZone: "Australia/Sydney", hour12: false });
+      const unresolved = dataset.filter(i => i.status === "Unresolved").length;
+      const inProg = dataset.filter(i => i.status === "In Progress").length;
+      const resolved = dataset.filter(i => i.status === "Resolved").length;
+      const logoMarkup = config.embeddedLogoDataUri
+        ? `<img src="${config.embeddedLogoDataUri}" alt="Brand Logo" style="max-height:36px;max-width:140px;object-fit:contain;border-radius:6px;" />`
+        : `<svg width="32" height="32" viewBox="0 0 36 36" role="img" aria-label="Dashboard Emblem"><rect width="36" height="36" rx="8" fill="#0284c7"/><path d="M8 24 L13 15 L18 19 L23 11 L28 16" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>`;
+      const scorecardRowsHtml = sc.rows.map(r => {
+        const color = r.rag === "Green" ? "#10b981" : r.rag === "Amber" ? "#f59e0b" : "#ef4444";
+        return `<tr><td style="padding:6px 8px;border-bottom:1px solid #334155;">${r.id}</td><td style="padding:6px 8px;border-bottom:1px solid #334155;">${escapeHtml(r.name)}</td><td style="padding:6px 8px;border-bottom:1px solid #334155;">${escapeHtml(r.green)}</td><td style="padding:6px 8px;border-bottom:1px solid #334155;"><strong>${escapeHtml(r.actual)}</strong></td><td style="padding:6px 8px;border-bottom:1px solid #334155;color:${color};font-weight:700;">${r.rag}</td></tr>`;
+      }).join("");
+      const chartBlocks = snaps.map(s => `
+        <figure style="background:#162033;border:1px solid #334155;border-radius:10px;padding:14px;margin:0;display:flex;flex-direction:column;gap:8px;">
+          <figcaption style="font-size:13px;font-weight:700;color:#f1f5f9;">${escapeHtml(s.title)}</figcaption>
+          <img src="${s.dataUrl}" alt="${escapeHtml(s.title)}" style="width:100%;height:auto;display:block;border-radius:6px;" />
+          <p style="margin:0;padding-top:6px;border-top:1px dashed #334155;font-size:11px;line-height:1.45;color:#cbd5e1;">${escapeHtml(s.caption)}</p>
+        </figure>`).join("");
+      const htmlDoc = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nick Scali × Kyanon Digital — Static SLA Report (${new Date().toISOString().slice(0,10)})</title>
+</head>
+<body style="margin:0;padding:24px;background:#0f172a;color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.5;">
+  <header style="display:flex;align-items:center;gap:12px;border-bottom:1px solid #334155;padding-bottom:14px;margin-bottom:18px;">
+    ${logoMarkup}
+    <div>
+      <h1 style="margin:0;font-size:18px;">Nick Scali × Kyanon Digital — Production Support SLA &amp; Operations Report</h1>
+      <div style="font-size:12px;color:#94a3b8;">Generated: ${escapeHtml(nowAedt)} AEDT • Scope: ${dataset.length} Issues (${unresolved} Unresolved, ${inProg} In Progress, ${resolved} Resolved) • Scorecard: ${sc.overall} • Alert Ack: ${sc.ackPct.toFixed(1)}% • Credit Exposure: ${sc.creditPct}%</div>
+    </div>
+  </header>
+  <section style="background:#162033;border:1px solid #334155;border-radius:10px;padding:14px 16px;margin-bottom:18px;font-size:12px;">
+    <h2 style="margin:0 0 8px;font-size:14px;color:#38bdf8;">Executive Context &amp; Contractual Governance (Annex 7)</h2>
+    <p style="margin:0 0 6px;color:#cbd5e1;"><strong>Service Scope:</strong> 24/7 P1 support &amp; staffed L1/L2 operations across AU/NZ, Plush, and UK Websites (Next.js/Magento), WebHub, CI/CD &amp; AWS Hosting, and 3rd-party integrations (Adyen, ERP/D3, Nosto, Dotdigital, Contentful, Product Feeds). Effective 21 Dec 2026 (Month 1 scored with zero grace period).</p>
+    <p style="margin:0;color:#cbd5e1;"><strong>SLA &amp; SoD Rules:</strong> P1 = 5m Ack / 15m Resp / 2h Restore / 30m Slack updates; P2 = 30m Resp / 4h Restore / 2h updates (staffed hours). Restore clocks pause only on logged iCube/3rd-party dependencies (Response &amp; Updates never pause). Under strict Segregation of Duties (SoD), Josh Wong approves all production changes and rollbacks.</p>
+  </section>
+  <main style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;margin-bottom:20px;">
+    ${chartBlocks}
+  </main>
+  <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;">
+    <div style="background:#162033;border:1px solid #334155;border-radius:10px;padding:14px;">
+      <h2 style="margin:0 0 10px;font-size:14px;">Schedule 1 Scorecard Summary (Overall: ${sc.overall})</h2>
+      <table style="width:100%;border-collapse:collapse;font-size:11px;text-align:left;">
+        <thead><tr><th style="padding:6px 8px;border-bottom:1px solid #334155;color:#94a3b8;">#</th><th style="padding:6px 8px;border-bottom:1px solid #334155;color:#94a3b8;">Measure</th><th style="padding:6px 8px;border-bottom:1px solid #334155;color:#94a3b8;">Green</th><th style="padding:6px 8px;border-bottom:1px solid #334155;color:#94a3b8;">Actual</th><th style="padding:6px 8px;border-bottom:1px solid #334155;color:#94a3b8;">RAG</th></tr></thead>
+        <tbody>${scorecardRowsHtml}</tbody>
+      </table>
+    </div>
+    <div style="background:#162033;border:1px solid #334155;border-radius:10px;padding:14px;font-size:12px;">
+      <h2 style="margin:0 0 10px;font-size:14px;">Readiness, Drills &amp; Escalation Controls</h2>
+      <ul style="margin:0;padding-left:18px;color:#cbd5e1;display:grid;gap:6px;font-size:11px;">
+        <li><strong>P1 Readiness &amp; Rosters:</strong> Team certified across 70 P1 scenarios (NS-P1-01..70) using the mandatory 6-step P1 reflex (Ack ≤5m, Resp ≤15m, Triage, SoD, 30m Clock, PIR ≤3 BDs). Boxing Day roster active; Tet roster due 15 Jan 2027.</li>
+        <li><strong>Rollback &amp; Restore Verification:</strong> Covered by drills DR-01 (Buildkite Rollback w/ Josh approval), DR-02 (Backup/Restore &amp; RPO/RTO), DR-03 (Restart/Scaling/Cache), and DR-04 (iCube Stage A escalation &amp; Restore clock pause).</li>
+        <li><strong>Escalation Matrix:</strong> L1 Shift → L2 Senior DevOps (Tuan Phan ≤15m) → L3 App Lead (Tam Le) → L4 Client (Josh Wong [Tech/SoD], Elliot Scali [Business/Comms], Eitan Schleissner [Major/Security]).</li>
+        <li><strong>Operational Watch-Items:</strong> Better Stack/CloudWatch P1 noise tuning, Store FAQ vs. ERP (Distrib) routing, PIR action tracking via Jira label <code>pir-action</code>, and Stage B handover target (Feb 2027: live deploy + rollback + Josh-observed backup restore + masked staging data).</li>
+      </ul>
+    </div>
+  </section>
+</body>
+</html>`;
+      const blob = new Blob([htmlDoc], { type: "text/html;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `Nick_Scali_SLA_Static_Report_${new Date().toISOString().slice(0,10)}.html`;
+      a.click();
+      showToast(`Exported static HTML report with ${snaps.length} embedded PNG charts & client notes`);
+    }
+
+    function exportMarkdownWithImages() {
+      const dataset = getChartDataset();
+      const sc = computeScorecard(dataset);
+      const snaps = getAllChartSnapshots();
+      const nowAedt = new Date().toLocaleString("en-AU", { timeZone: "Australia/Sydney", hour12: false });
+      const unresolved = dataset.filter(i => i.status === "Unresolved").length;
+      const inProg = dataset.filter(i => i.status === "In Progress").length;
+      const resolved = dataset.filter(i => i.status === "Resolved").length;
+      const mdLines = [
+        `# Nick Scali × Kyanon Digital — Production Support SLA & Operations Report`,
+        ``,
+        `- **Generated (Sydney AEDT):** ${nowAedt}`,
+        `- **Scope:** ${dataset.length} Logged Issues (**${unresolved}** Unresolved, **${inProg}** In Progress, **${resolved}** Resolved)`,
+        `- **Scorecard Rating:** **${sc.overall}** | **Alert Ack ≤5m:** ${sc.ackPct.toFixed(1)}% *(Target ≥95%)* | **Updates On-Time:** ${sc.updPct.toFixed(1)}% *(Target ≥90%)* | **Service Credit Exposure:** ${sc.creditPct}% *(Cap 20%)*`,
+        ``,
+        `> **Executive Context (Annex 7):** Covers Websites (AU/NZ, Plush, UK — Next.js/Magento), WebHub, Production Pipeline/Hosting, and 3rd-party integrations (Adyen, ERP/D3, Nosto, Dotdigital, Contentful, Product Feeds). Month 1 (Dec 2026) is scored with zero grace period; under strict Segregation of Duties (SoD), Josh Wong approves all production changes and rollbacks. Restore clocks pause only on logged iCube/3rd-party waits; Response and 30m/2h Slack updates never pause.`,
+        ``
+      ];
+      if (config.embeddedLogoDataUri) {
+        mdLines.push(`![Brand Logo](${config.embeddedLogoDataUri})`, ``);
+      }
+      snaps.forEach(s => {
+        mdLines.push(`## ${s.title}`, ``, `![${s.title}](${s.dataUrl})`, ``, `**Client Insight:** ${s.caption}`, ``);
+      });
+      mdLines.push(
+        `## Schedule 1 Monthly Scorecard Breakdown`,
+        ``,
+        `| # | Scorecard Measure | Green Target | Actual | RAG |`,
+        `|---:|---|---|---|---|`,
+        ...sc.rows.map(r => `| ${r.id} | ${r.name} | ${r.green} | ${r.actual} | **${r.rag}** |`),
+        ``,
+        `## Coverage Windows, Escalation & Readiness Governance`,
+        ``,
+        `- **Coverage Windows (AEDT ↔ GMT+7):** W1 (07:30–12:30) & W5 (04:00–07:30) weekdays are P1 On-Call Only; W2–W4 (12:30–04:00) and Weekends/NSW Holidays (07:30–04:00) are Staffed All Priorities. Peak trading weekends enforce a Release Freeze unless approved by Client.`,
+        `- **Escalation Matrix:** L1 Shift Engineer → L2 Senior DevOps (Tuan Phan ≤15m) → L3 App/Integration Lead (Tam Le) → L4 Client (Josh Wong — Tech/Access/SoD; Elliot Scali — Business Impact/Comms; Eitan Schleissner — Major/Security).`,
+        `- **P1 & Recovery Readiness:** 70-scenario P1 certification (6-step reflex, 0 No-Show, AU Privacy / UK GDPR PII protection) and Rollback/Restore drills (DR-01 Buildkite Rollback, DR-02 Backup/Restore, DR-03 Restart/Cache, DR-04 iCube Escalation & Clock Pause).`,
+        `- **Governance & Continual Improvement:** PIR due within **3 business days** on Confluence template (action items tracked in Jira with label \`pir-action\`), Weekly Service Sync (30m w/ Josh & Elliot), Monthly Service Review (1st Wed 4:00 PM AEDT), Better Stack/CloudWatch P1 alert tuning, Store FAQ vs. ERP (\`Distrib\`) routing, and Stage B handover target (Feb 2027).`,
+        ``
+      );
+      const mdText = mdLines.join("\n");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(mdText).catch(() => {});
+      }
+      const blob = new Blob([mdText], { type: "text/markdown;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `Nick_Scali_SLA_Report_Embedded_${new Date().toISOString().slice(0,10)}.md`;
+      a.click();
+      showToast(`Exported Markdown (.md) with ${snaps.length} embedded Base64 images & client commentary`);
     }
 
     function exportIssuesCsv() {
@@ -1475,7 +3373,7 @@
     function renderAll() {
       const sc = computeScorecard(issues);
       renderKPIs(sc);
-      renderCharts(sc);
+      renderCharts(chartScope === "filtered" ? computeScorecard(getChartDataset()) : sc);
       renderIssueTable();
       renderScorecardAndCoverage(sc);
     }
@@ -1486,4 +3384,5 @@
     setInterval(updateClocks, 1000);
   </script>
 </body>
+
 </html>
